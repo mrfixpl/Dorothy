@@ -1,4 +1,4 @@
-# Dorothy v0.3.0
+# Dorothy v0.4.0
 
 ```text
   _____                  _   _
@@ -29,20 +29,20 @@ input/
     TT/AudiMIBHigh_SUA_A3.canim
   boot/
     MST2/startup_1.boot
-  atlas/
+  atlas_json/
     atlas_full_LA.atlas
     atlas_full_LA.json
 ```
 
 4. Run `python3 dorothy.py`, choose a shortcut and press ENTER.
 
-The workspace lives next to `dorothy.py` regardless of the terminal's current directory. Scanning is recursive, including brand/model subfolders. Formats are selected by extension rather than folder name. Existing files directly in `input/` remain supported. An atlas and matching same-stem JSON count as two physical input files but **one processing job**; the JSON is validated with the atlas. Extension matching is case-insensitive. Missing JSON uses UID asset names. Orphan JSON, unsupported files and malformed inputs are reported, not silently marked valid. Hidden files are ignored; symbolic input/custom paths are not supported.
+The workspace lives next to `dorothy.py` regardless of the terminal's current directory. Scanning is recursive, including brand/model subfolders. Formats are selected by extension rather than folder name. Existing files directly in `input/` remain supported. An atlas and matching same-stem JSON count as **one displayed input file and one processing job**; JSON companions are omitted from the displayed file/type counts and validated with the atlas. Extension matching is case-insensitive. Missing JSON uses UID asset names. Orphan JSON, unsupported files and malformed inputs are reported, not silently marked valid. Hidden files are ignored; symbolic input/custom paths are not supported.
 
 **Processing tasks 1–5 never write to `input/`.** Generated assets go to `output/`; language preferences go to `config/settings.json`. The explicit `A` archive/cleanup action saves a verified backup in `archives/` before removing session files from `input/`, `output/` and `custom/`. The repository includes empty folder placeholders only, never vehicle assets. `R` rescans the input; completed tasks return to the menu. Existing outputs are preserved by numbered output folders. Ctrl+C interrupts a task; EOF exits.
 
 ## Unified menu
 
-The version appears below the banner. The startup screen shows physical file and processing-job counts, with separate counters for KZB, CANIM, BOOT, ATLAS, JSON and other files. JSON companions are counted physically but paired with their atlas as one job.
+The version appears below the banner. The startup screen shows input file and processing-job counts, with separate counters for KZB, CANIM, BOOT, ATLAS and other files. JSON files are excluded from the displayed file/type totals. Orphan JSON still produces a validation error. Blank lines separate processing notes, completed files and the batch summary.
 
 | Shortcut | Task |
 |---|---|
@@ -68,10 +68,25 @@ Outputs preserve a **format + relative folder + source stem** identity, preventi
 |---|---|---|
 | KZB | Only indexed `Resource Files/` (PNG, JPG, TTF, generic resources) + manifest | All indexed engine objects/resources + manifest |
 | CANIM | `img_<ID>.png` textures + manifest | Textures, `commands.bin`, `header.bin`, decoded `container.anim` and manifest |
-| BOOT | Editable RGB PNGs under `images/` + manifest | RGB PNGs, native PNG-carrier `.mib` files under `raw/`, exact compressed image records, header/commands/MIFA/offset/trailer binaries, command CSV and manifest |
+| BOOT | Editable RGB PNGs under `images/` + manifest | RGB PNGs, native PNG-carrier `.mib` files under `raw/`, exact compressed image records, header/commands/MIFA/offset/trailer binaries, command CSV, readable pseudocode and manifest |
 | Atlas + JSON | Named PNGs under `images/` + manifest | PNGs plus `atlas.png`, `header.bin`, `maxrect.bin`, original `mapping.json` when available and manifest |
 
-PNG alpha is preserved. Interrupted extraction may leave partial output. Generated container files are checked before being published to their final path.
+Extraction does not run optimisers or download optimisation tools. Embedded PNG/JPEG and other KZB resources are copied byte-for-byte. CANIM/BOOT/atlas store native pixel buffers, so Dorothy wraps decoded pixels in ordinary lossless PNG files for editing; their PNG encoding is newly generated, while original sample values and alpha are preserved. BOOT RGB previews still require the documented packed-colour conversion; native `.mib` exports and compressed records preserve the native data. Full-export binary metadata remains unchanged. Interrupted extraction may leave partial output. Generated container files are checked before being published to their final path.
+
+
+## BOOT command CSV values
+
+BOOT command fields are stored as unsigned 32-bit integers. `4294967295` is the decimal form of `0xFFFFFFFF`, a frequent marker in unused argument slots in the observed files. The same bits represent `-1` if a particular field is interpreted as signed. New `animation_script.csv` exports show this argument value as **`0xFFFFFFFF`**, preserving its exact bits without assuming every field is signed. Labels, opcodes and other arguments retain their unsigned values; coordinate comments apply signed interpretation where appropriate. Binary commands and manifest numeric values are unchanged. The CSV is an inspection aid, not a rebuild input.
+
+Full BOOT extraction also writes `animation_script.pseudo.txt` next to the CSV. It shows named operations, `images/img_XX.png` references, signed coordinates, waits in seconds, and indented IF/ELSE/END_IF blocks. Every line retains its command index and original label. Extra arguments and unknown opcodes remain visible; ambiguous semantics are annotated. Unbalanced conditionals and missing END are reported without inventing commands. This is an inspection view, not an animation editor or simulator, and it is ignored during custom builds.
+
+To convert an already extracted CSV, run from the Dorothy folder:
+
+```sh
+python3 -m dorothy_lib.boot_script /path/to/animation_script.csv
+```
+
+This creates the adjacent `animation_script.pseudo.txt` without overwriting existing files. It accepts decimal or hexadecimal arguments, `-1`, and legacy empty argument fields. CSV/binary exports remain unchanged.
 
 ## Custom builds
 
@@ -87,21 +102,23 @@ custom/canim/Audi/START/img_1.png
 input/boot/MST2/startup_1.boot
 custom/boot/MST2/startup_1/images/img_00.png
 
-input/atlas/atlas_full_RGBA.atlas
-input/atlas/atlas_full_RGBA.json
+input/atlas_json/atlas_full_RGBA.atlas
+input/atlas_json/atlas_full_RGBA.json
 custom/atlas/atlas_full_RGBA/images/telltale/followStreet.png
 ```
 
-Names above are examples; use the exact paths and dimensions from your extraction. Missing replacements keep original data. The source is the reference; manifests are not needed for reconstruction. Known metadata files from full exports are ignored; they are not editable animation/packing instructions. Unknown asset paths, symlinks and missing/empty replacement folders are errors. Zero-texture CANIM and BOOT can be rebuilt from its metadata-only export. The v0.1 `custom/<stem>/` convention remains supported when the stem is unambiguous.
+Names above are examples; use the exact paths and dimensions from your extraction. Missing replacements keep original data. The source is the reference; manifests are not needed for reconstruction. The new input folder is `input/atlas_json/`; existing `input/atlas/` is still recognised, and `custom/atlas/` / output identities remain unchanged. Known metadata files from full exports are ignored; they are not editable animation/packing instructions. Unknown asset paths, symlinks and missing/empty replacement folders are errors. Zero-texture CANIM and BOOT can be rebuilt from its metadata-only export. The v0.1 `custom/<stem>/` convention remains supported when the stem is unambiguous.
 
 Results go to `output/custom/<source identity>/<stem>_custom.<extension>`. Atlas builds also copy the original mapping to the matching `_custom.json` filename.
 
-- **KZB:** replaces existing `Resource Files`, retaining engine hierarchy, object types and metadata. Recalculates file size, payload sizes and offsets. No adding/removing objects or editing engine `.bin` data.
+- **KZB:** automatically optimises replacement PNG/JPEG payloads with available lossless tools before packing; built-in PNG compression works offline. It replaces existing `Resource Files`, retaining engine hierarchy, object types and metadata. Recalculates file size, payload sizes and offsets. No adding/removing objects or editing engine `.bin` data.
 - **CANIM:** supports the observed `ANIM1` variants, grayscale/RGB/RGBA textures and both image-declaration opcodes `0x11` and `0x15` (Audi TT samples). Colour PNGs may promote grayscale buffers to RGB/RGBA; bpp, subsequent offsets and the pixel-buffer size are recalculated. Dimensions and image counts remain fixed. Existing opcodes, bindings and the rest of the animation program are preserved. It does not emulate masks, rotation or other animation instructions; preserving their rendering purpose is the user's responsibility.
-- **BOOT:** supports the observed MST2 `SCRT` version 101/variant 1 with `MIFA` image tables. Replace `images/img_XX.png` with same-size opaque RGB PNGs, including colour replacements for grayscale-looking images. The native packed format shares colour information between pixel pairs: importing edited RGB can quantise colours. Unchanged exported RGB preserves the original native bytes exactly. Alternatively, use `raw/img_XX.mib` for exact native replacement; these PNG carriers encode packed channels, not visible grayscale/alpha. A full export may be copied into `custom/`: unchanged alternatives do not override edited images; conflicting edits to both representations are rejected. Header, animation program and padding are preserved; offsets and lengths are recalculated. Binary metadata is not an animation editor, and modified `records/*.bin` are rejected. No adding/removing/resizing images.
+- **BOOT:** supports the observed MST2 `SCRT` version 101/variant 1 with `MIFA` image tables, including `startup_15.boot` buffers with a zero-filled decoded tail. Replace `images/img_XX.png` with same-size opaque RGB PNGs, including colour replacements for grayscale-looking images. The native packed format shares colour information between pixel pairs: importing edited RGB can quantise colours. Unchanged exported RGB preserves the original native bytes exactly. Alternatively, use `raw/img_XX.mib` for exact native replacement; these PNG carriers encode packed channels, not visible grayscale/alpha. A full export may be copied into `custom/`: unchanged alternatives do not override edited images; conflicting edits to both representations are rejected. Header, animation program and padding are preserved; offsets and lengths are recalculated. Binary metadata is not an animation editor, and modified `records/*.bin` are rejected. No adding/removing/resizing images.
 - **Atlas:** patches existing image rectangles, retaining dimensions, channel layout, packing coordinates, gutters and the MAXRECT trailer. LA accepts grayscale+alpha; colour replacements require an RGBA atlas. The format is not silently promoted. Edit individual `images/` files; a modified full `atlas.png` is rejected instead of ignored. Shared/conflicting edits are checked. No repacking or adding/removing images.
 
 CANIM, BOOT and atlas imports support non-interlaced 8-bit L/LA/RGB/RGBA PNGs and indexed PNGs with transparency. Export 16-bit, Adam7 or APNG input as an ordinary 8-bit PNG first. No automatic scaling, colour correction or alpha premultiplication is performed. Runtime compatibility still requires testing on the intended unit.
+
+Custom texture optimisation applies to the supplied assets during option `5`, using temporary copies; files under `custom/` are never edited. KZB keeps compressed PNG/JPEG payloads, so their smaller encodings reduce the container size. CANIM recompresses the rebuilt native buffer; BOOT optimises newly changed native image streams. Atlas stores raw pixels, so PNG compression cannot reduce the resulting atlas container. Unchanged BOOT streams and no-op CANIM builds retain the original compressed bytes.
 
 ## Format-specific lossless optimisation
 
@@ -112,12 +129,16 @@ Option `4` handles each format according to how it stores its pixels:
 - **BOOT:** recompresses each native image zlib stream, retaining the original when smaller. Native pixels, image dimensions, animation commands and padding remain unchanged; RGB conversion is not part of optimisation. No external optimiser is needed. The result is `<stem>_optimised.boot`.
 - **Atlas:** its supported layout stores uncompressed pixels and has no compatible compression flag. Dorothy exports and optimises PNG assets in `exported/`, writes a byte-identical validated `<stem>_optimised.atlas` and matching JSON, and clearly reports **zero container bytes saved**. PNG savings are shown separately. Replacing raw pixels with PNG/zlib bytes would corrupt this atlas format and is not attempted.
 
-Outputs are under `output/optimised/<source identity>/`. Only KZB/atlas PNG processing needs an external PNG optimiser. Optional tools are the families used by [ImageOptim](https://github.com/ImageOptim/ImageOptim):
+Outputs are under `output/optimised/<source identity>/`. PNG processing always has a built-in lossless fallback. JPEG entropy optimisation needs an external executable. Extra tools are the families used by [ImageOptim](https://github.com/ImageOptim/ImageOptim):
 
 - PNG: `oxipng`, `optipng`, or `pngcrush`.
 - JPEG: `jpegtran` or `jpegoptim`.
 
-Dorothy searches `PATH` and common ImageOptim app bundle locations. No tools are bundled or downloaded automatically, no GUI lossy preferences are used, and no JPEG quality reduction is requested. Missing tools produce an actionable error for that file; other jobs continue.
+Dorothy searches `PATH`, its private tool cache and common ImageOptim app bundle locations. On macOS, the CLI automatically downloads the official ImageOptim 1.9.3 archive when an optimisation/custom-build task needs missing tools. The download has a pinned SHA-256, a size limit and a timeout; only selected executables and their required libraries are extracted. A cached installation is reused. Neither the GUI nor an installer is launched, and no administrator access is required. No GUI lossy preferences or JPEG quality reduction are used.
+
+The repository on GitHub contains macOS/Xcode source; Dorothy downloads the publisher's ready-built package from `https://imageoptim.com/ImageOptim.tbz2`. Tools are stored under `~/Library/Caches/Dorothy/imageoptim-1.9.3/` (override the parent with `DOROTHY_TOOLS_CACHE`). Nothing is downloaded into `input/`, `output/` or `custom/`. Checksum changes fail closed and require updating Dorothy or manually installing tools. If downloading fails, custom PNG packing still uses built-in compression. Extraction is independent of these tools; option 4 reports a missing JPEG optimiser if JPEG recompression is required.
+
+Use `python3 dorothy.py --offline` (also works with `--task`) to prevent downloads. Linux does not download macOS executables: built-in PNG compression works directly, and optional external tools can be installed with the platform package manager. No executables are bundled with Dorothy.
 
 Example macOS installation: `brew install oxipng jpeg-turbo`. Add the JPEG package's `bin/` directory to `PATH` when keg-only. Debian/Ubuntu alternatives include `optipng` and `libjpeg-turbo-progs`.
 
@@ -145,7 +166,7 @@ archives/Dorothy_Archive_2026-11-20_12-34-56.zip
 
 Dorothy first writes a temporary ZIP with ZIP64 support, closes and flushes it, then reads every archived member to verify its CRC, length and SHA-256 against the bytes read from the source. It checks that the session file inventory has not changed before publishing the completed archive. Only then does cleanup begin.
 
-Cleanup removes only the exact files already backed up, rechecking their identity/content before deletion. Folder templates and empty `.gitkeep` placeholders are retained; `input/kzb/`, `input/canim/`, `input/boot/`, `input/atlas/`, `output/` and `custom/` remain ready for use. Existing archives are never overwritten: if the same timestamp already exists, retry in the next second. Symbolic links and special files are rejected rather than followed.
+Cleanup removes only the exact files already backed up, rechecking their identity/content before deletion. Folder templates and empty `.gitkeep` placeholders are retained; `input/kzb/`, `input/canim/`, `input/boot/`, `input/atlas_json/`, `output/` and `custom/` remain ready for use. Existing archives are never overwritten: if the same timestamp already exists, retry in the next second. Symbolic links and special files are rejected rather than followed.
 
 If writing or verification fails, no source files are removed. If cleanup fails or is interrupted after publishing, the verified archive is retained and its path is reported; already removed files can be recovered from it, and remaining/new files are not forcibly deleted. This is not a multi-folder atomic transaction. Do not edit the session in another process while archiving. The program never recursively deletes an unverified directory tree.
 
@@ -163,7 +184,7 @@ Option `1` is read-only and dispatches by file format:
 
 - **KZB:** observed MIB2/VC header profiles, recursive directory lengths, object counts, payload boundaries, metadata spans and final file size; PNG CRC/zlib/scanline checks, JPEG marker framing, font table bounds and ZIP/XLSX directory recognition. Empty resources are warnings.
 - **CANIM:** zlib checksum/end/length, ANIM1 header, command-block bounds, declarations, supported bpp, unique IDs, contiguous non-overlapping image ranges and declared pixel-buffer length. Opcode `0x15` is retained; its complete rendering semantics are not assumed.
-- **BOOT:** SCRT version/variant, command alignment, draw-image references, MIFA length, ordered image offsets, dimensions, per-image zlib checksums/end/decoded sizes and supported zero padding. Unknown opcodes and missing END are reported as warnings, preserving observed originals.
+- **BOOT:** SCRT version/variant, command alignment, draw-image references, MIFA length, ordered image offsets, dimensions, per-image zlib checksums/end/decoded sizes and supported zero padding. Image buffers may contain either `width*height*2` packed-pixel bytes or those same bytes followed by exactly `width*height` zero bytes (observed in `startup_15.boot`). The latter is not interpreted as RGB; non-zero or differently sized tails are rejected. The manifest reports `decoded_bytes` for native pixels, `stored_decoded_bytes` for the whole inflated image buffer and `decoded_padding_bytes` for its zero tail. The tail is retained during custom builds and optimisation. Unknown opcodes and missing END are reported as warnings, preserving observed originals.
 - **Atlas/JSON:** TC/BIN headers, UID sets, dimensions, integer UV rectangles, buffer bounds, safe output names and the MAXRECT trailer signature. Metadata is checked even though it is not a separate batch job.
 
 This does not prove runtime compatibility, decode all JPEG pixels, validate every animation opcode or fully interpret the MAXRECT trailer. Rebuilt files have not been tested on real MIB/VC hardware. Keep originals. Decoded-image/CANIM inspection limits apply as documented in the code; these are toolbox safeguards, not device RAM limits.
@@ -176,7 +197,7 @@ Copy downloads into `input/kzb/` yourself; the pull action never changes `input/
 
 ## Languages and program information
 
-English is the initial language. Labels, menus, prompts and messages are in `config/lang/en.json`. Copy it to e.g. `pl.json`, translate values and `language_name`, retaining keys and placeholders. Select it with `L`. Missing keys fall back to English; invalid translations are reported. Existing translations should update their menu arrays and result placeholders for v0.3.0 (including the `{boot}` input counter and BOOT notices).
+English is the initial language. Labels, menus, prompts and messages are in `config/lang/en.json`. Copy it to e.g. `pl.json`, translate values and `language_name`, retaining keys and placeholders. Select it with `L`. Missing keys fall back to English; invalid translations are reported. Existing translations should update their menu arrays and result placeholders for v0.4.0 (including the `{boot}` input counter, BOOT notices and optimiser download messages; displayed type counters no longer include `{json}`).
 
 `config/about.json` defines author, version, repository and coffee URL; `config/banner.txt` holds the ASCII art. Low-level diagnostics from parsers, Python, SSH or external tools may remain in English. Both `C` and explicit `Q` show the BuyCoffee URL.
 
@@ -189,7 +210,16 @@ python3 dorothy.py --root /path/to/workspace --task 5
 python3 -m unittest discover -s tests -v
 ```
 
-Single-task mode returns non-zero on an empty batch, unsupported/failed input or interruption. A custom workspace needs the same `config/` structure. Tests generate their own redistributable fixtures for mixed-format batches, colour promotion, offsets, JSON pairing, readonly inputs, output collisions, optimisation, menus, version and exit behaviour. No vehicle binaries are included in the repository. CI runs on macOS/Linux. Optional real-file codec checks can be enabled with `DOROTHY_BOOT_CORPUS=/path/to/boot/samples`; these binaries are not bundled.
+Single-task mode returns non-zero on an empty batch, unsupported/failed input or interruption. A custom workspace needs the same `config/` structure. Tests run offline with downloads mocked; menu exit checks use the translated `bye` label instead of a hardcoded English phrase. Tests generate their own redistributable fixtures for mixed-format batches, colour promotion, offsets, JSON pairing, readonly inputs, output collisions, optimisation, menus, version and exit behaviour. No vehicle binaries are included in the repository. CI runs on macOS/Linux. Optional real-file codec checks can be enabled with `DOROTHY_BOOT_CORPUS=/path/to/boot/samples`; these binaries are not bundled.
+
+## v0.4.0 changes
+
+- Automatic checksum-verified ImageOptim tool downloads on macOS, reusable cache and `--offline` mode.
+- Built-in lossless PNG compression and automatic optimisation of supplied textures during custom builds; extraction preserves source resources without running optimisers.
+- Renamed `input/atlas/` to `input/atlas_json/`, retaining legacy path support and existing custom/output identities. JSON companions are excluded from displayed input totals.
+- More space between CLI processing results and a translation-aware exit-message test.
+- Readable BOOT pseudocode exports and conversion of existing animation CSVs; sentinel arguments display as `0xFFFFFFFF`.
+- Support for zero-tailed decoded image buffers observed in `startup_15.boot`, preserved during extraction, custom builds and optimisation.
 
 ## v0.3.0 changes
 
@@ -197,7 +227,6 @@ Single-task mode returns non-zero on an empty batch, unsupported/failed input or
 - Ordinary editable RGB PNG exports, native `.mib` exports and complete binary container partitions.
 - BOOT input counters, recursive discovery, archive cleanup templates and `input/boot/`.
 - Reference-preserving custom builds and lossless native-stream recompression.
-- Version bumped to `0.3.0`.
 
 ## v0.2.1 changes
 
@@ -205,7 +234,6 @@ Single-task mode returns non-zero on an empty batch, unsupported/failed input or
 - ANSI-coloured counters, statuses and results, with plain-text/NO_COLOR support.
 - Separate input counters for each file type.
 - `A - Archive & Clean-up`, verified ZIPs under `archives/` and reusable session folders.
-- Version bumped to `0.2.1`.
 
 ## v0.2.0 changes
 
@@ -235,9 +263,6 @@ Dorothy imports only Python's standard library. Optional third-party executables
 
 ## Remaining work & TODOs
 
-- add line separators for clearer view
-- pulling `https://github.com/ImageOptim/ImageOptim` as copression tool
-- force compress when building
 - Configure `https://dorothy.mib-helper.com` redirection to this repository.
 - `.mcf` VW/Seat/Skoda MHI2 assets support
 - `.mif` VW/Seat/Skoda MHIG assets support

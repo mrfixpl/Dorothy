@@ -12,6 +12,7 @@ import struct
 import zlib
 
 from .png_codec import png_bytes, read_png, require
+from .boot_script import pseudocode
 
 LIMIT=256*1024*1024
 SENTINEL=0xffffffff
@@ -39,19 +40,26 @@ def parse(data):
                              name=OPCODES.get(values[1],'UNKNOWN'),offset=20+i*32))
         if values[1] in (4,5):
             require(values[2]<count,f'Command {i}: image reference outside table')
-    images=[];decoded_total=0;trailer=b''
+    images=[];decoded_total=0;stored_total=0;trailer=b''
     for i,offset in enumerate(offsets):
         boundary=offsets[i+1] if i+1<count else len(data)
         require(table_end<=offset and offset+8<boundary<=len(data),f'Image {i}: invalid bounds/order')
         w,h=struct.unpack_from('<2I',data,offset)
         require(w>0 and h>0 and w%2==0,f'Image {i}: unsupported dimensions (width must be even)')
-        expected=w*h*2;decoded_total+=expected
-        require(decoded_total<=LIMIT,'Decoded images exceed 256 MiB budget')
+        expected=w*h*2
+        remaining=LIMIT-stored_total
+        require(expected<=remaining,'Decoded images exceed 256 MiB budget')
         packed=data[offset+8:boundary]
         decoder=zlib.decompressobj()
-        try:raw=decoder.decompress(packed,expected+1)
+        try:raw=decoder.decompress(packed,min(w*h*3,remaining)+1)
         except zlib.error as exc:raise ValueError(f'Image {i}: invalid zlib/checksum') from exc
-        require(decoder.eof and not decoder.unconsumed_tail and len(raw)==expected,f'Image {i}: decoded length/zlib end mismatch')
+        require(len(raw)<=remaining,'Decoded images exceed 256 MiB budget')
+        require(decoder.eof and not decoder.unconsumed_tail and len(raw) in (expected,w*h*3),
+                f'Image {i}: decoded length/zlib end mismatch')
+        padding=raw[expected:]
+        require(not any(padding),f'Image {i}: unsupported non-zero decoded padding; not a recognised packed-pixel layout')
+        stored_size=len(raw);stored_total+=stored_size;decoded_total+=expected
+        raw=raw[:expected]
         consumed=len(packed)-len(decoder.unused_data)
         if i+1<count:
             require(not decoder.unused_data,f'Image {i}: unexpected data between image streams')
@@ -60,16 +68,19 @@ def parse(data):
             require(len(trailer) in (0,4*(count-1)) and not any(trailer),'Unsupported non-zero/unknown image trailer')
         images.append(dict(id=i,width=w,height=h,offset=offset,compressed_offset=offset+8,
                            compressed_bytes=consumed,decoded_bytes=expected,
+                           stored_decoded_bytes=stored_size,decoded_padding_bytes=len(padding),
                            pixels_sha256=hashlib.sha256(raw).hexdigest(),pixels=raw,
                            filename=f'img_{i:02d}.png',raw_filename=f'img_{i:02d}.mib'))
     if not count:require(table_end==len(data),'Unexpected data in empty MIFA')
     warnings=[]
+    padded=sum(r['decoded_padding_bytes']>0 for r in images)
+    if padded:warnings.append(f'{padded} image buffer(s) contain width*height zero bytes after packed pixels; preserved as decoded padding')
     if any(c['name']=='UNKNOWN' for c in commands):warnings.append('Unknown animation opcodes preserved')
     if not any(c['opcode']==1 for c in commands):warnings.append('No explicit END opcode; observed in original startup_11')
     return dict(version=version,variant=variant,tag=tag,command_bytes=command_bytes,
                 commands=commands,command_count=len(commands),mifa_offset=mifa,image_count=count,
                 mifa_size=size,table_end=table_end,trailer_hex=trailer.hex(),
-                decoded_image_bytes=decoded_total,images=images,warnings=warnings)
+                decoded_image_bytes=decoded_total,stored_decoded_image_bytes=stored_total,images=images,warnings=warnings)
 
 
 def clamp(value):return min(255,max(0,value))
@@ -151,7 +162,7 @@ def public_info(info):
     return dict(info,images=[{k:v for k,v in r.items() if k!='pixels'} for r in info['images']])
 
 
-METADATA_FILES={'manifest.json','animation_script.csv','commands.bin','header.bin',
+METADATA_FILES={'manifest.json','animation_script.csv','animation_script.pseudo.txt','commands.bin','header.bin',
                 'mifa_header.bin','offsets.bin','trailer.bin'}
 
 
@@ -176,7 +187,8 @@ def extract(path,output,resources_only=False):
         (output/'trailer.bin').write_bytes(bytes.fromhex(info['trailer_hex']))
         with (output/'animation_script.csv').open('w',newline='',encoding='utf8') as stream:
             writer=csv.writer(stream,delimiter=';');writer.writerow(['label','opcode',*[f'arg{i}' for i in range(1,7)],'comment'])
-            for c in info['commands']:writer.writerow([c['label'],c['opcode'],*c['args'],comment(c)])
+            for c in info['commands']:writer.writerow([c['label'],c['opcode'],*('0xFFFFFFFF' if v==SENTINEL else v for v in c['args']),comment(c)])
+        (output/'animation_script.pseudo.txt').write_text(pseudocode(info['commands']),encoding='utf8')
     manifest=dict(source=path.name,source_sha256=hashlib.sha256(data).hexdigest(),
                   format='mst2_scrt_mifa',resources_only=resources_only,**public_info(info))
     (output/'manifest.json').write_text(json.dumps(manifest,indent=2),encoding='utf8')
@@ -208,11 +220,12 @@ def _assemble(original,info,pixels,optimise=False,progress=None):
         if progress:progress(index,info['image_count'],r['filename'])
         old=original[r['compressed_offset']:r['compressed_offset']+r['compressed_bytes']]
         native=pixels.get(r['id'],r['pixels'])
-        packed=old if native==r['pixels'] else zlib.compress(native,9)
-        if optimise:
+        stored=native+bytes(r['decoded_padding_bytes'])
+        packed=old if native==r['pixels'] else zlib.compress(stored,9)
+        if optimise or native!=r['pixels']:
             for strategy in (zlib.Z_DEFAULT_STRATEGY,zlib.Z_FILTERED,zlib.Z_RLE,zlib.Z_HUFFMAN_ONLY):
                 encoder=zlib.compressobj(9,zlib.DEFLATED,zlib.MAX_WBITS,8,strategy)
-                candidate=encoder.compress(native)+encoder.flush()
+                candidate=encoder.compress(stored)+encoder.flush()
                 if len(candidate)<len(packed):packed=candidate
         blocks.append(struct.pack('<2I',r['width'],r['height'])+packed)
     offset=info['table_end'];offsets=[]
@@ -226,6 +239,7 @@ def _assemble(original,info,pixels,optimise=False,progress=None):
     require(result[:info['mifa_offset']+4]==original[:info['mifa_offset']+4],'Animation script changed')
     for old,new in zip(info['images'],updated['images']):
         require(new['pixels']==pixels.get(old['id'],old['pixels']),'Rebuilt pixel verification failed')
+        require(new['decoded_padding_bytes']==old['decoded_padding_bytes'],'Decoded image padding changed')
     return result,changes
 
 

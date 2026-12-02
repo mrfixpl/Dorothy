@@ -57,8 +57,9 @@ class Languages:
 
 
 class App:
-    def __init__(self, root, language=None, ask=input, tell=print, color=None):
+    def __init__(self, root, language=None, ask=input, tell=print, color=None, auto_tools=True):
         self.workspace = Workspace(root)
+        self.auto_tools=auto_tools
         self.ask, self.tell = ask, tell
         self.palette = Palette(color if color is not None else None if tell is print else False)
         self.settings = self.workspace.root/'config'/'settings.json'
@@ -104,7 +105,7 @@ class App:
         self.say('about_version','info',version='v'+info['version'].lstrip('v'))
         self.tell(self.t('description'))
         self.tell('')
-        self.say('file_count',count=len(self.workspace.files()))
+        self.say('file_count',count=sum(p.suffix.lower()!='.json' for p in self.workspace.files()))
         self.say('input_types',**self.workspace.counts())
         self.say('input_jobs',count=len(self.workspace.scan()))
         self.tell('')
@@ -121,6 +122,10 @@ class App:
             return False
         if action in ('1', '4', '5'):
             self.tell(self.t({'1':'integrity_note', '4':'optimise_note', '5':'custom_note'}[action]))
+        self.tell('')
+        tool_formats = {'.kzb','.atlas'} if action=='4' else {'.kzb'} if action=='5' else set()
+        if self.auto_tools and any(p.suffix.lower() in tool_formats for p in paths):
+            self.prepare_optimizers()
         succeeded = failed = 0
         for path in paths:
             display=path.relative_to(self.workspace.input).as_posix()
@@ -151,8 +156,24 @@ class App:
                 reason = str(exc) or type(exc).__name__
                 self.say('failed','error',file=display,reason=self.t(reason) if reason in self.lang.strings else reason)
                 failed += 1
+            self.tell('')
         self.say('completed',ok=succeeded,failed=failed)
+        self.tell('')
         return failed == 0
+
+    def prepare_optimizers(self):
+        from .images import optimizer_tools
+        from .tool_setup import install_imageoptim
+        tools=optimizer_tools()
+        if sys.platform=='darwin' and (not any(tools[k] for k in ('oxipng','optipng','pngcrush'))
+                                      or not any(tools[k] for k in ('jpegtran','jpegoptim'))):
+            self.say('tools_downloading','info')
+            try:
+                path=install_imageoptim()
+                self.say('tools_ready','success',path=path)
+            except (OSError,ValueError) as exc:
+                self.say('tools_unavailable','warning',reason=str(exc))
+            self.tell('')
 
     def change_language(self):
         choices = self.lang.available()
@@ -240,9 +261,10 @@ def main(root):
     parser = argparse.ArgumentParser(description=english.text('cli_description'))
     parser.add_argument('--root', type=Path, default=Path(root), help=english.text('cli_root'))
     parser.add_argument('--task', choices=['1','2','3','4','5','A'], help=english.text('cli_task'))
+    parser.add_argument('--offline', action='store_true', help=english.text('cli_offline'))
     parser.add_argument('--language', help=english.text('cli_language'))
     args = parser.parse_args()
-    app = App(args.root, args.language)
+    app = App(args.root, args.language, auto_tools=not args.offline)
     try:
         return (0 if (app.archive() if args.task=='A' else app.batch(args.task)) else 1) if args.task else app.run()
     except KeyboardInterrupt:

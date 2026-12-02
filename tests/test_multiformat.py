@@ -40,7 +40,7 @@ class MultiFormatTests(unittest.TestCase):
         self.ws=Workspace(self.root)
         self.kzb=self.root/'input/kzb/DEMO.kzb'
         self.anim=self.root/'input/canim/brand/BOOT.canim'
-        self.atlas=self.root/'input/atlas/EARLY.atlas'
+        self.atlas=self.root/'input/atlas_json/EARLY.atlas'
         for p in (self.kzb,self.anim,self.atlas):p.parent.mkdir(parents=True,exist_ok=True)
         self.kzb.write_bytes(kzb_fixture());self.anim.write_bytes(canim_fixture());self.atlas.write_bytes(atlas_fixture())
         self.atlas.with_suffix('.JSON').write_text(json.dumps({'images':[{'UID':7,'filename':'icons/demo.png'}]}))
@@ -53,7 +53,7 @@ class MultiFormatTests(unittest.TestCase):
         self.assertEqual(len(self.ws.files()),4)
         self.assertEqual(len(self.ws.scan()),3)
         self.assertEqual(len(self.ws.scan('.canim')),1)
-        lines=[];app=App(self.root,tell=lines.append)
+        lines=[];app=App(self.root,auto_tools=False,tell=lines.append)
         self.assertTrue(app.batch('1'))
         self.assertIn('Completed: 3 succeeded, 0 failed.',lines)
         self.assertFalse(self.ws.output.exists())
@@ -80,7 +80,7 @@ class MultiFormatTests(unittest.TestCase):
                  self.atlas:('images/icons/demo.png',canim.png_bytes(2,1,4,b'\0\xff\0\x80'*2))}
         for path,(relative,png) in changes.items():
             target=self.ws.custom/self.ws.asset_key(path)/relative;target.parent.mkdir(parents=True,exist_ok=True);target.write_bytes(png)
-        lines=[];self.assertTrue(App(self.root,tell=lines.append).batch('5'))
+        lines=[];self.assertTrue(App(self.root,auto_tools=False,tell=lines.append).batch('5'))
         outputs=list((self.ws.output/'custom').rglob('*_custom.*'))
         for output in outputs:
             if output.suffix=='.canim':
@@ -97,7 +97,7 @@ class MultiFormatTests(unittest.TestCase):
         tools=dict.fromkeys(['oxipng','optipng','pngcrush','jpegtran','jpegoptim']);tools['oxipng']='fake'
         lines=[]
         with patch('dorothy_lib.workflows.optimizer_tools',return_value=tools),patch('dorothy_lib.workflows.optimise',side_effect=lambda data,*args:data):
-            self.assertTrue(App(self.root,tell=lines.append).batch('4'))
+            self.assertTrue(App(self.root,auto_tools=False,tell=lines.append).batch('4'))
         output=next((self.ws.output/'optimised/canim').rglob('*.canim'))
         self.assertEqual(zlib.decompress(output.read_bytes()),zlib.decompress(self.anim.read_bytes()))
         self.assertLess(output.stat().st_size,self.anim.stat().st_size)
@@ -118,14 +118,14 @@ class MultiFormatTests(unittest.TestCase):
         self.assertEqual(count,0);self.assertEqual(rebuilt.read_bytes(),self.anim.read_bytes())
 
     def test_menu_version_archive_a_and_coffee_before_quit(self):
-        lines=[];app=App(self.root,ask=lambda _:'q',tell=lines.append)
+        lines=[];app=App(self.root,auto_tools=False,ask=lambda _:'q',tell=lines.append)
         self.assertEqual(app.run(),0)
-        self.assertIn('Version: v0.3.0',lines)
+        self.assertIn('Version: v0.4.0',lines)
         self.assertIn('1 - Check integrity of input files',lines)
         self.assertIn('A - Archive & Clean-up',lines)
-        self.assertIn('4 input files found (including companion metadata).',lines)
+        self.assertIn('3 input files found (excluding JSON companion metadata).',lines)
         coffee=next(i for i,line in enumerate(lines) if 'buycoffee.to' in line)
-        bye=next(i for i,line in enumerate(lines) if 'yellow brick' in line)
+        bye=next(i for i,line in enumerate(lines) if line==app.t('bye'))
         self.assertLess(coffee,bye)
         self.assert_input_unchanged()
 
@@ -133,7 +133,7 @@ class MultiFormatTests(unittest.TestCase):
         self.atlas.with_suffix('.JSON').write_text('{broken')
         (self.ws.input/'orphan.json').write_text('{}')
         (self.ws.input/'unknown.bin').write_bytes(b'bytes')
-        lines=[];self.assertFalse(App(self.root,tell=lines.append).batch('1'))
+        lines=[];self.assertFalse(App(self.root,auto_tools=False,tell=lines.append).batch('1'))
         self.assertTrue(any('OK: canim/brand/BOOT.canim' in line for line in lines))
         self.assertTrue(any('no matching .atlas' in line for line in lines))
         self.assertTrue(any('Unsupported input file' in line for line in lines))

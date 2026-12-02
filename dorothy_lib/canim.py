@@ -83,13 +83,8 @@ def inspect(data):
 
 
 def png_bytes(width, height, bpp, pixels):
-    require(bpp in MODES and len(pixels) == width*height*bpp, 'Invalid PNG pixel buffer')
-    def chunk(kind, body):
-        return struct.pack('>I', len(body)) + kind + body + struct.pack('>I', zlib.crc32(kind+body))
-    stride = width*bpp
-    rows = b''.join(b'\0'+pixels[y*stride:(y+1)*stride] for y in range(height))
-    return (PNG + chunk(b'IHDR', struct.pack('>IIBBBBB', width, height, 8, {1:0,3:2,4:6}[bpp], 0, 0, 0))
-            + chunk(b'IDAT', zlib.compress(rows)) + chunk(b'IEND', b''))
+    from .png_codec import png_bytes as encode_png
+    return encode_png(width,height,bpp,pixels)
 
 
 def read_png(data):
@@ -246,6 +241,10 @@ def rebuild(original, replacements, pixel_format='auto'):
     if rebuilt_raw==raw:
         return original, changes
     result = zlib.compress(rebuilt_raw,9)
+    for strategy in (zlib.Z_DEFAULT_STRATEGY,zlib.Z_FILTERED,zlib.Z_RLE,zlib.Z_HUFFMAN_ONLY):
+        encoder=zlib.compressobj(9,zlib.DEFLATED,zlib.MAX_WBITS,8,strategy)
+        candidate=encoder.compress(rebuilt_raw)+encoder.flush()
+        if len(candidate)<len(result):result=candidate
     verified, decoded_raw = inspect(result)
     require(decoded_raw==rebuilt_raw, 'Recompression verification failed')
     return result, changes

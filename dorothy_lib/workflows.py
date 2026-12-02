@@ -13,7 +13,7 @@ import struct
 from .kzb import detect_variant, extracted_path, identify_file
 from .rebuild import rebuild, validate, read_modifications, write_new_file
 from .terminal import size_change
-from .images import png_signature, jpeg_signature, optimise, optimizer_tools
+from .images import png_signature, jpeg_signature, optimise, optimizer_tools, prepare_custom_texture
 from . import atlas, canim, boot
 from .atlas import extract as extract_atlas
 
@@ -52,7 +52,7 @@ class Workspace:
         relative=path.resolve().relative_to(self.input.resolve())
         family={'.kzb':'kzb','.canim':'canim','.boot':'boot','.atlas':'atlas','.json':'atlas'}.get(path.suffix.lower(),'other')
         parts=list(relative.parts[:-1])
-        if parts and parts[0].lower()==family:parts=parts[1:]
+        if parts and parts[0].lower() in ({'atlas','atlas_json'} if family=='atlas' else {family}):parts=parts[1:]
         return Path(family,*parts,path.stem)
 
     def custom_folder(self,path):
@@ -171,6 +171,10 @@ def build_custom_kzb(workspace, path):
             result = identify_file(payload, name)
             if result['file_status'] == 'invalid':
                 raise ValueError(name + ': ' + result['file_warning'])
+    tools=optimizer_tools()
+    with tempfile.TemporaryDirectory(prefix='dorothy-custom-') as temp:
+        modifications={name:prepare_custom_texture(data,Path(name).suffix,temp,tools)
+                       for name,data in modifications.items()}
     result, changes = rebuild(original, modifications)
     output = workspace.built_destination('custom', path, 'custom')
     write_new_file(output, result)
@@ -190,8 +194,6 @@ def optimise_kzb(workspace, path, progress=None):
         if kind:
             textures.append((extracted_path(i, record).as_posix(), payload, kind))
     tools = optimizer_tools()
-    if any(t[2] == 'png' for t in textures) and not any(tools[k] for k in ('oxipng','optipng','pngcrush')):
-        raise ValueError('missing_png_optimizer')
     if any(t[2] == 'jpeg' for t in textures) and not any(tools[k] for k in ('jpegtran','jpegoptim')):
         raise ValueError('missing_jpeg_optimizer')
     output = workspace.built_destination('optimised', path, 'optimised')
@@ -356,7 +358,6 @@ def optimise_file(workspace,path,progress=None,notice=None):
     if suffix=='.atlas':
         data=path.read_bytes();info,_,_=atlas.load(path)
         tools=optimizer_tools()
-        if not any(tools[k] for k in ('oxipng','optipng','pngcrush')):raise ValueError('missing_png_optimizer')
         output=workspace.built_destination('optimised',path,'optimised')
         exported=output.parent/'exported'
         atlas.extract(path,exported,True)

@@ -30,7 +30,7 @@ class ArchiveTests(unittest.TestCase):
             'input/canim/.hidden':b'hidden data',
             'output/subfolder/file.bin':bytes(range(256))*100,
             'custom/Unicode_zażółć.png':b'custom image data',
-            'input/atlas/.gitkeep':b'',
+            'input/atlas_json/.gitkeep':b'',
             'output/.gitkeep':b''}
         for name,data in self.original.items():
             path=self.root/name;path.parent.mkdir(parents=True,exist_ok=True);path.write_bytes(data)
@@ -48,7 +48,7 @@ class ArchiveTests(unittest.TestCase):
             for name,data in self.original.items():self.assertEqual(backup.read(name),data)
             self.assertIn('custom/empty_folder/',backup.namelist())
             self.assertFalse(any(name.startswith('archives/') for name in backup.namelist()))
-        for name in ('input/kzb','input/canim','input/boot','input/atlas','output','custom'):
+        for name in ('input/kzb','input/canim','input/boot','input/atlas_json','output','custom'):
             self.assertTrue((self.root/name).is_dir())
         for name in self.original:
             if not name.endswith('.gitkeep'):self.assertFalse((self.root/name).exists())
@@ -169,9 +169,9 @@ class ArchiveTests(unittest.TestCase):
 
     def test_archive_menu_returns_to_empty_session(self):
         answers=iter(['A','','Q']);lines=[]
-        self.assertEqual(App(self.root,ask=lambda _:next(answers),tell=lines.append).run(),0)
+        self.assertEqual(App(self.root,auto_tools=False,ask=lambda _:next(answers),tell=lines.append).run(),0)
         self.assertTrue(any('Verified archive:' in line for line in lines))
-        self.assertIn('0 input files found (including companion metadata).',lines)
+        self.assertIn('0 input files found (excluding JSON companion metadata).',lines)
         self.assertTrue(any('KZB: 0 | CANIM: 0' in line for line in lines))
         self.assertEqual(len(list((self.root/'archives').glob('*.zip'))),1)
 
@@ -180,7 +180,7 @@ class ArchiveTests(unittest.TestCase):
             ws=Workspace(temp)
             result=archives.archive_session(ws,STAMP)
             self.assertEqual(result['files'],0)
-            for name in ('input/kzb','input/canim','input/boot','input/atlas','output','custom'):
+            for name in ('input/kzb','input/canim','input/boot','input/atlas_json','output','custom'):
                 self.assertTrue((ws.root/name).is_dir())
             with zipfile.ZipFile(result['path']) as backup:self.assertEqual(set(backup.namelist()),{'input/','output/','custom/'})
 
@@ -205,7 +205,7 @@ class PresentationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             root=Path(temp).resolve();shutil.copytree(ROOT/'config',root/'config')
             source=root/'input/canim/boot.canim';source.parent.mkdir(parents=True);source.write_bytes(canim_fixture())
-            lines=[];app=App(root,tell=lines.append)
+            lines=[];app=App(root,auto_tools=False,tell=lines.append)
             self.assertTrue(app.batch('4'))
             output=next((root/'output').rglob('*.canim'))
             before,after=source.stat().st_size,output.stat().st_size
@@ -217,9 +217,9 @@ class PresentationTests(unittest.TestCase):
             root=Path(temp).resolve();shutil.copytree(ROOT/'config',root/'config')
             source=root/'input';source.mkdir()
             for name in ('one.KZB','two.canim','three.atlas','three.JSON','other.bin'):(source/name).touch()
-            lines=[];app=App(root,tell=lines.append,color=True);app.show()
+            lines=[];app=App(root,auto_tools=False,tell=lines.append,color=True);app.show()
             plain=[ANSI.sub('',line) for line in lines]
-            self.assertIn('KZB: 1 | CANIM: 1 | BOOT: 0 | ATLAS: 1 | JSON: 1 | Other: 1',plain)
+            self.assertIn('KZB: 1 | CANIM: 1 | BOOT: 0 | ATLAS: 1 | Other: 1',plain)
             self.assertTrue(any('\x1b[36m1\x1b[0m' in line for line in lines))
             self.assertFalse(app.batch('1'))
             self.assertTrue(any('\x1b[31mFAILED:' in line for line in lines))

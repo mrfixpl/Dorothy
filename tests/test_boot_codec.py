@@ -105,11 +105,11 @@ class BootTests(unittest.TestCase):
             self.assertTrue((out/'raw/img_00.mib').read_bytes().startswith(b'\x89PNG'))
             self.assertTrue((out/'images/img_00.png').exists())
             rows=list(csv.reader((out/'animation_script.csv').read_text().splitlines(),delimiter=';'))
-            self.assertIn('4294967295',rows[1])
+            self.assertIn('0xFFFFFFFF',rows[1])
             self.assertEqual(rows[3][-1],'WAIT 1.00 seconds (Toolbox interpretation)')
 
     @unittest.skipUnless(CORPUS is not None and CORPUS.is_dir(),'Set DOROTHY_BOOT_CORPUS for real-file tests')
-    def test_all_original_files_and_756_native_roundtrips(self):
+    def test_all_original_files_and_native_roundtrips(self):
         count=images=0
         for path in sorted(CORPUS.rglob('*.boot')):
             with self.subTest(file=path.name):

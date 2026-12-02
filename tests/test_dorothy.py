@@ -98,7 +98,7 @@ class ToolboxTests(unittest.TestCase):
         chunk = struct.pack('>I',len(body))+b'IDAT'+body+struct.pack('>I',zlib.crc32(b'IDAT'+body))
         broken = image[:33]+chunk+image[-12:]
         self.path.write_bytes(rebuild(self.original, {'Resource Files/Images/00000_demo.png':broken})[0])
-        app=App(self.root,tell=lambda _:None)
+        app=App(self.root,auto_tools=False,tell=lambda _:None)
         self.assertFalse(app.batch('1'))
 
     def test_resource_and_all_extraction_no_overwrite(self):
@@ -154,11 +154,12 @@ class ToolboxTests(unittest.TestCase):
         self.assertEqual(png_signature(large), png_signature(new))
         self.assert_input_unchanged()
 
-    def test_missing_optimizer_fails_before_build(self):
+    def test_missing_external_png_optimizer_uses_builtin_lossless_fallback(self):
         with patch('dorothy_lib.workflows.optimizer_tools', return_value=dict.fromkeys(['oxipng','optipng','pngcrush','jpegtran','jpegoptim'])):
-            with self.assertRaisesRegex(ValueError, 'missing_png_optimizer'):
-                optimise_kzb(self.ws, self.path)
-        self.assertFalse(self.ws.output.exists())
+            output,count,saved=optimise_kzb(self.ws,self.path)
+        self.assertTrue(output.is_file())
+        self.assertGreaterEqual(saved,0)
+        self.assert_input_unchanged()
 
     def test_refresh_menu_languages_and_exit(self):
         strings = json.loads((self.root/'config'/'lang'/'en.json').read_text())
@@ -167,11 +168,11 @@ class ToolboxTests(unittest.TestCase):
         (self.root/'config'/'lang'/'zz.json').write_text(json.dumps(strings))
         answers = iter(['R','L','2','','1','','C','','Q'])
         lines = []
-        app = App(self.root, ask=lambda _: next(answers), tell=lines.append)
+        app = App(self.root,auto_tools=False, ask=lambda _: next(answers), tell=lines.append)
         self.assertEqual(app.run(),0)
         self.assertIn('Translated question', lines)
         self.assertEqual(json.loads((self.root/'config'/'settings.json').read_text())['language'], 'zz')
-        self.assertEqual(App(self.root).lang.code, 'zz')
+        self.assertEqual(App(self.root,auto_tools=False).lang.code, 'zz')
         self.assertFalse(self.ws.output.exists())
         self.assert_input_unchanged()
 
@@ -197,7 +198,7 @@ class ToolboxTests(unittest.TestCase):
     def test_menu_batch_continues_after_invalid_file(self):
         (self.root/'input'/'BROKEN.kzb').write_bytes(b'broken')
         lines=[]
-        app=App(self.root,tell=lines.append)
+        app=App(self.root,auto_tools=False,tell=lines.append)
         self.assertFalse(app.batch('1'))
         self.assertTrue(any('OK: DEMO.kzb' in line for line in lines))
         self.assertTrue(any('FAILED: BROKEN.kzb' in line for line in lines))

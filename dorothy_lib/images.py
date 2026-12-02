@@ -169,6 +169,11 @@ def tool_path(name):
     found = shutil.which(name)
     if found:
         return found
+    from .tool_setup import verified_cache
+    root = verified_cache()
+    cached = root/name if root is not None else None
+    if cached is not None and cached.is_file() and os.access(cached, os.X_OK):
+        return str(cached)
     for app in (Path('/Applications/ImageOptim.app'), Path.home()/'Applications/ImageOptim.app'):
         for directory in ('Contents/MacOS', 'Contents/Resources', 'Contents/Frameworks/ImageOptimGPL.framework/Versions/A/Resources'):
             candidate = app/directory/name
@@ -183,6 +188,10 @@ def optimizer_tools():
 
 def optimise(data, kind, work, tools):
     """Only return a smaller lossless candidate; never process source files."""
+    if kind=='png':
+        data=compact_png(data)
+        if not any(tools.get(k) for k in ('oxipng','optipng','pngcrush')):
+            return data
     work = Path(work)
     work.mkdir(parents=True, exist_ok=True)
     extension = '.png' if kind == 'png' else '.jpg'
@@ -220,3 +229,45 @@ def optimise(data, kind, work, tools):
         # E.g. PNG metadata/colour format conversion; retain original bytes.
         return data
     return candidate
+
+
+def compact_png(data):
+    """Recompress IDAT without changing samples, filters, colour layout or metadata."""
+    before = png_signature(data)
+    pos = 8; chunks = []; packed = bytearray()
+    while pos < len(data):
+        size = int.from_bytes(data[pos:pos+4], 'big')
+        kind = data[pos+4:pos+8]
+        block = data[pos:pos+size+12]
+        chunks.append((kind, block))
+        if kind == b'IDAT': packed.extend(data[pos+8:pos+8+size])
+        pos += size+12
+    stream = zlib.decompressobj()
+    raw = stream.decompress(bytes(packed), MAX_DECODED+1)
+    if len(raw)>MAX_DECODED or not stream.eof:
+        return data
+    best = bytes(packed)
+    for strategy in (zlib.Z_DEFAULT_STRATEGY, zlib.Z_FILTERED, zlib.Z_RLE):
+        encoder = zlib.compressobj(9,zlib.DEFLATED,zlib.MAX_WBITS,8,strategy)
+        candidate = encoder.compress(raw)+encoder.flush()
+        if len(candidate)<len(best): best=candidate
+    body = b'IDAT'+best
+    replacement = struct.pack('>I',len(best))+body+struct.pack('>I',zlib.crc32(body))
+    blocks = [PNG]; inserted=False
+    for kind,block in chunks:
+        if kind==b'IDAT':
+            if not inserted: blocks.append(replacement); inserted=True
+        else: blocks.append(block)
+    result=b''.join(blocks)
+    if len(result)>=len(data) or png_signature(result)!=before: return data
+    return result
+
+
+def prepare_custom_texture(data, suffix, work, tools):
+    """Optimise user-supplied custom textures, preserving unsupported formats."""
+    suffix=suffix.lower()
+    if suffix=='.png':
+        return optimise(data,'png',work,tools)
+    if suffix in ('.jpg','.jpeg') and any(tools.get(k) for k in ('jpegtran','jpegoptim')):
+        return optimise(data,'jpeg',work,tools)
+    return data

@@ -39,8 +39,8 @@ class BootWorkflowTests(unittest.TestCase):
 
     def test_counter_and_integrity_dispatch_in_read_only_batch(self):
         self.assertEqual(self.ws.counts()['boot'],1);self.assertEqual(self.ws.counts()['other'],0)
-        lines=[];app=App(self.root,tell=lines.append);app.show()
-        self.assertIn('Version: v0.3.0',lines)
+        lines=[];app=App(self.root,auto_tools=False,tell=lines.append);app.show()
+        self.assertIn('Version: v0.4.0',lines)
         self.assertTrue(any('BOOT: 1' in line for line in lines))
         self.assertTrue(app.batch('1'))
         self.assertFalse(self.ws.output.exists());self.assert_unchanged()
@@ -104,8 +104,8 @@ class BootWorkflowTests(unittest.TestCase):
         self.assert_unchanged()
 
     def test_optimize_needs_no_external_image_tools_and_keeps_native_data(self):
-        lines=[];app=App(self.root,tell=lines.append)
-        with patch('dorothy_lib.workflows.optimizer_tools',side_effect=AssertionError('BOOT needs no external tools')):
+        lines=[];app=App(self.root,auto_tools=False,tell=lines.append)
+        with patch('dorothy_lib.workflows.optimizer_tools',side_effect=AssertionError('BOOT optimisation needs no external tools')):
             self.assertTrue(app.batch('4'))
         result=next((self.ws.output/'optimised').rglob('*.boot'))
         self.assertLessEqual(result.stat().st_size,len(self.original))
@@ -115,7 +115,7 @@ class BootWorkflowTests(unittest.TestCase):
 
     def test_mixed_batches_include_boot_and_continue_after_corruption(self):
         bad=self.ws.input/'boot/broken.boot';bad.write_bytes(b'bad')
-        lines=[];self.assertFalse(App(self.root,tell=lines.append).batch('1'))
+        lines=[];self.assertFalse(App(self.root,auto_tools=False,tell=lines.append).batch('1'))
         self.assertTrue(any('OK: boot/MST2/startup_1.BOOT' in line for line in lines))
         self.assertTrue(any('FAILED: boot/broken.boot' in line for line in lines))
         self.assertFalse(self.ws.output.exists())

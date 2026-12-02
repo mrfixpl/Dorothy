@@ -26,8 +26,8 @@ def png_bytes(width,height,channels,pixels):
     def chunk(kind,body):
         return struct.pack('>I',len(body))+kind+body+struct.pack('>I',zlib.crc32(kind+body))
     stride=width*channels
-    data=b''.join(b'\0'+pixels[y*stride:(y+1)*stride] for y in range(height))
-    return PNG+chunk(b'IHDR',struct.pack('>IIBBBBB',width,height,8,{1:0,2:4,3:2,4:6}[channels],0,0,0))+chunk(b'IDAT',zlib.compress(data))+chunk(b'IEND',b'')
+    rows=b''.join(b'\0'+pixels[y*stride:(y+1)*stride] for y in range(height))
+    return PNG+chunk(b'IHDR',struct.pack('>IIBBBBB',width,height,8,{1:0,2:4,3:2,4:6}[channels],0,0,0))+chunk(b'IDAT',zlib.compress(rows))+chunk(b'IEND',b'')
 
 def read_png(data):
     """Read non-interlaced PNG, 8-bit L/LA/RGB/RGBA and 1/2/4/8-bit palettes.

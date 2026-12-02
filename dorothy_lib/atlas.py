@@ -53,14 +53,8 @@ def parse_atlas(data):
 
 
 def png_bytes(width, height, channels, pixels):
-    require(channels in (2, 4) and len(pixels) == width * height * channels, 'Invalid PNG pixel buffer')
-    def chunk(kind, body):
-        return struct.pack('>I', len(body)) + kind + body + struct.pack('>I', zlib.crc32(kind + body))
-    stride = width * channels
-    rows = b''.join(b'\0' + pixels[y * stride:(y + 1) * stride] for y in range(height))
-    return (b'\x89PNG\r\n\x1a\n'
-            + chunk(b'IHDR', struct.pack('>IIBBBBB', width, height, 8, 4 if channels == 2 else 6, 0, 0, 0))
-            + chunk(b'IDAT', zlib.compress(rows)) + chunk(b'IEND', b''))
+    from .png_codec import png_bytes as encode_png
+    return encode_png(width,height,channels,pixels)
 
 
 def crop_pixels(pixels, atlas_width, channels, record):
