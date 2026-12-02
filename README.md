@@ -235,7 +235,9 @@ Dorothy imports only Python's standard library. Optional third-party executables
 
 ## Remaining work & TODOs
 
-- Test rebuilt files on real MIB/VC hardware.
+- add line separators for clearer view
+- pulling `https://github.com/ImageOptim/ImageOptim` as copression tool
+- force compress when building
 - Configure `https://dorothy.mib-helper.com` redirection to this repository.
 - `.mcf` VW/Seat/Skoda MHI2 assets support
 - `.mif` VW/Seat/Skoda MHIG assets support
@@ -245,6 +247,5 @@ Dorothy imports only Python's standard library. Optional third-party executables
 - pushing modified assets with `scp` back into MIB/QNX
 - default credentials for MIB/QNX
 - default directories for assets in MIB/QNX
-- add line separators for clearer view
-- pulling `https://github.com/ImageOptim/ImageOptim` as copression tool
-- force compress owhen building
+- language files
+- wheel texture merge
