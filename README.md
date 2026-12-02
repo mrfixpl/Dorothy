@@ -1,4 +1,4 @@
-# Dorothy v0.4.0
+# Dorothy v0.5.0
 
 ```text
   _____                  _   _
@@ -29,6 +29,8 @@ input/
     TT/AudiMIBHigh_SUA_A3.canim
   boot/
     MST2/startup_1.boot
+  lang_data/
+    lang_data.zip
   atlas_json/
     atlas_full_LA.atlas
     atlas_full_LA.json
@@ -42,12 +44,12 @@ The workspace lives next to `dorothy.py` regardless of the terminal's current di
 
 ## Unified menu
 
-The version appears below the banner. The startup screen shows input file and processing-job counts, with separate counters for KZB, CANIM, BOOT, ATLAS and other files. JSON files are excluded from the displayed file/type totals. Orphan JSON still produces a validation error. Blank lines separate processing notes, completed files and the batch summary.
+The version appears below the banner. The startup screen shows input file and processing-job counts, with separate counters for KZB, CANIM, BOOT, ATLAS, language ZIPs and other files. JSON files are excluded from the displayed file/type totals. Orphan JSON still produces a validation error. Blank lines separate processing notes, completed files and the batch summary.
 
 | Shortcut | Task |
 |---|---|
 | `1` | Check integrity of input files (dry run, no generated files) |
-| `2` | Extract Resource Files (PNG, JPG, TTF...) |
+| `2` | Extract Resource Files (PNG, JPG, TTF, label CSV...) |
 | `3` | Extract All Assets Files |
 | `4` | Optimise Textures inside Files |
 | `5` | Build custom files with provided assets |
@@ -69,10 +71,29 @@ Outputs preserve a **format + relative folder + source stem** identity, preventi
 | KZB | Only indexed `Resource Files/` (PNG, JPG, TTF, generic resources) + manifest | All indexed engine objects/resources + manifest |
 | CANIM | `img_<ID>.png` textures + manifest | Textures, `commands.bin`, `header.bin`, decoded `container.anim` and manifest |
 | BOOT | Editable RGB PNGs under `images/` + manifest | RGB PNGs, native PNG-carrier `.mib` files under `raw/`, exact compressed image records, header/commands/MIFA/offset/trailer binaries, command CSV, readable pseudocode and manifest |
+| Language ZIP | UTF-8 label CSVs under `labels/resources/<module>/` + manifest | CSVs plus exact original ZIP members under `original/` + manifest |
 | Atlas + JSON | Named PNGs under `images/` + manifest | PNGs plus `atlas.png`, `header.bin`, `maxrect.bin`, original `mapping.json` when available and manifest |
 
 Extraction does not run optimisers or download optimisation tools. Embedded PNG/JPEG and other KZB resources are copied byte-for-byte. CANIM/BOOT/atlas store native pixel buffers, so Dorothy wraps decoded pixels in ordinary lossless PNG files for editing; their PNG encoding is newly generated, while original sample values and alpha are preserved. BOOT RGB previews still require the documented packed-colour conversion; native `.mib` exports and compressed records preserve the native data. Full-export binary metadata remains unchanged. Interrupted extraction may leave partial output. Generated container files are checked before being published to their final path.
 
+
+## GUI labels: lang_data.zip
+
+Place the original archive in `input/lang_data/lang_data.zip`. ZIP inputs are interpreted as MHI2/MHI2Q language archives; unrelated ZIPs are reported as unsupported/invalid rather than extracted as arbitrary files. All regular input files, including language archives, participate in counts and session archiving.
+
+- **1:** validate ZIP member CRC-32, member names, language offset tables, UTF-8 and the firmware marker's syntax. This cannot verify that an archive belongs to the vehicle firmware.
+- **2:** export one CSV per module/language under `output/resources/lang_data/lang_data/labels/resources/<module>/strings_ll_CC.csv`.
+- **3:** the same CSVs plus every original member under `original/`, byte-for-byte, and a manifest.
+- **5:** import supplied CSVs from the corresponding `custom/lang_data/lang_data/labels/resources/<module>/` path and create `output/custom/lang_data/lang_data/lang_data_custom.zip`.
+- **4:** language archives have no textures; Dorothy reports this and writes an unchanged validated copy.
+
+Copy only the CSV files you want to edit, or copy a whole export tree into `custom/lang_data/lang_data/`. CSV uses **UTF-8 with BOM, semicolon separators and columns `id;flags;text`**. Every indexed slot is retained, including empty ones, so line counts are larger than the number of visible labels. Edit only `text`; retain all rows, ids and flags. Import text columns as text in a spreadsheet editor and preserve quoted multiline cells. Reordering rows is accepted because ids are authoritative. Duplicate/missing ids, changed flags, unknown paths and removed/added runtime placeholders such as `%1` are rejected. Populating originally empty slots and adding new languages are outside the supported editing scope. Rich speech markup should be retained; Dorothy does not emulate its rendering.
+
+Missing CSV files keep their original members. Full-export `original/` files are accepted only when unchanged, and the manifest is reference-only. Rebuilding recalculates UTF-8 byte offsets, member lengths and ZIP CRC-32 values, preserving index counts, per-label flags, other members, ZIP order/comment and the firmware marker. A no-edit CSV roundtrip returns the exact original ZIP bytes. Input archives and supplied CSVs are never edited.
+
+**Checksum distinction:** `checksum_lang_data.md5` is retained from the reference as a firmware compatibility marker, not replaced with the hash of translated content. This role is described by the [author of an existing MHI2 translator](https://github.com/Mr-MIBonk/M.I.B._More-Incredible-Bash/discussions/441). Dorothy validates its hex format and preserves its exact bytes; it does not claim to verify this marker against firmware. The ZIP member CRC-32 values are verified on input and regenerated on changes. Use a reference archive from the intended firmware. Rebuilt language archives still require testing on the target unit; this feature edits labels rather than adding language selection to the vehicle dataset.
+
+Observed `.data` layout: big-endian `uint32` slot count, `count+1` big-endian offsets relative to the UTF-8 text buffer, concatenated text, and optionally one flag byte per slot. The supplied archive has flag tables in 21 modules; the speech module has none. Unsupported trailing data or broken offsets are rejected.
 
 ## BOOT command CSV values
 
@@ -166,7 +187,7 @@ archives/Dorothy_Archive_2026-11-20_12-34-56.zip
 
 Dorothy first writes a temporary ZIP with ZIP64 support, closes and flushes it, then reads every archived member to verify its CRC, length and SHA-256 against the bytes read from the source. It checks that the session file inventory has not changed before publishing the completed archive. Only then does cleanup begin.
 
-Cleanup removes only the exact files already backed up, rechecking their identity/content before deletion. Folder templates and empty `.gitkeep` placeholders are retained; `input/kzb/`, `input/canim/`, `input/boot/`, `input/atlas_json/`, `output/` and `custom/` remain ready for use. Existing archives are never overwritten: if the same timestamp already exists, retry in the next second. Symbolic links and special files are rejected rather than followed.
+Cleanup removes only the exact files already backed up, rechecking their identity/content before deletion. Folder templates and empty `.gitkeep` placeholders are retained; `input/kzb/`, `input/canim/`, `input/boot/`, `input/atlas_json/`, `input/lang_data/`, `output/` and `custom/` remain ready for use. Existing archives are never overwritten: if the same timestamp already exists, retry in the next second. Symbolic links and special files are rejected rather than followed.
 
 If writing or verification fails, no source files are removed. If cleanup fails or is interrupted after publishing, the verified archive is retained and its path is reported; already removed files can be recovered from it, and remaining/new files are not forcibly deleted. This is not a multi-folder atomic transaction. Do not edit the session in another process while archiving. The program never recursively deletes an unverified directory tree.
 
@@ -185,6 +206,7 @@ Option `1` is read-only and dispatches by file format:
 - **KZB:** observed MIB2/VC header profiles, recursive directory lengths, object counts, payload boundaries, metadata spans and final file size; PNG CRC/zlib/scanline checks, JPEG marker framing, font table bounds and ZIP/XLSX directory recognition. Empty resources are warnings.
 - **CANIM:** zlib checksum/end/length, ANIM1 header, command-block bounds, declarations, supported bpp, unique IDs, contiguous non-overlapping image ranges and declared pixel-buffer length. Opcode `0x15` is retained; its complete rendering semantics are not assumed.
 - **BOOT:** SCRT version/variant, command alignment, draw-image references, MIFA length, ordered image offsets, dimensions, per-image zlib checksums/end/decoded sizes and supported zero padding. Image buffers may contain either `width*height*2` packed-pixel bytes or those same bytes followed by exactly `width*height` zero bytes (observed in `startup_15.boot`). The latter is not interpreted as RGB; non-zero or differently sized tails are rejected. The manifest reports `decoded_bytes` for native pixels, `stored_decoded_bytes` for the whole inflated image buffer and `decoded_padding_bytes` for its zero tail. The tail is retained during custom builds and optimisation. Unknown opcodes and missing END are reported as warnings, preserving observed originals.
+- **Language ZIP:** ZIP member CRC-32, bounded decompression, safe member paths, UTF-8 string tables, byte offsets and optional flag-table sizes; preserve the firmware MD5 marker.
 - **Atlas/JSON:** TC/BIN headers, UID sets, dimensions, integer UV rectangles, buffer bounds, safe output names and the MAXRECT trailer signature. Metadata is checked even though it is not a separate batch job.
 
 This does not prove runtime compatibility, decode all JPEG pixels, validate every animation opcode or fully interpret the MAXRECT trailer. Rebuilt files have not been tested on real MIB/VC hardware. Keep originals. Decoded-image/CANIM inspection limits apply as documented in the code; these are toolbox safeguards, not device RAM limits.
@@ -197,7 +219,7 @@ Copy downloads into `input/kzb/` yourself; the pull action never changes `input/
 
 ## Languages and program information
 
-English is the initial language. Labels, menus, prompts and messages are in `config/lang/en.json`. Copy it to e.g. `pl.json`, translate values and `language_name`, retaining keys and placeholders. Select it with `L`. Missing keys fall back to English; invalid translations are reported. Existing translations should update their menu arrays and result placeholders for v0.4.0 (including the `{boot}` input counter, BOOT notices and optimiser download messages; displayed type counters no longer include `{json}`).
+English is the initial language. Labels, menus, prompts and messages are in `config/lang/en.json`. Copy it to e.g. `pl.json`, translate values and `language_name`, retaining keys and placeholders. Select it with `L`. Missing keys fall back to English; invalid translations are reported. Existing translations should update their menu arrays and result placeholders for v0.5.0 (including the `{boot}` input counter, BOOT notices, optimiser download messages and the `{lang_data}` counter; displayed type counters no longer include `{json}`).
 
 `config/about.json` defines author, version, repository and coffee URL; `config/banner.txt` holds the ASCII art. Low-level diagnostics from parsers, Python, SSH or external tools may remain in English. Both `C` and explicit `Q` show the BuyCoffee URL.
 
@@ -210,7 +232,15 @@ python3 dorothy.py --root /path/to/workspace --task 5
 python3 -m unittest discover -s tests -v
 ```
 
-Single-task mode returns non-zero on an empty batch, unsupported/failed input or interruption. A custom workspace needs the same `config/` structure. Tests run offline with downloads mocked; menu exit checks use the translated `bye` label instead of a hardcoded English phrase. Tests generate their own redistributable fixtures for mixed-format batches, colour promotion, offsets, JSON pairing, readonly inputs, output collisions, optimisation, menus, version and exit behaviour. No vehicle binaries are included in the repository. CI runs on macOS/Linux. Optional real-file codec checks can be enabled with `DOROTHY_BOOT_CORPUS=/path/to/boot/samples`; these binaries are not bundled.
+Single-task mode returns non-zero on an empty batch, unsupported/failed input or interruption. A custom workspace needs the same `config/` structure. Tests run offline with downloads mocked; menu exit checks use the translated `bye` label instead of a hardcoded English phrase. Tests generate their own redistributable fixtures for mixed-format batches, colour promotion, offsets, JSON pairing, readonly inputs, output collisions, optimisation, menus, version and exit behaviour. No vehicle binaries are included in the repository. CI uses `actions/checkout@v6` and `actions/setup-python@v6` (Node 24) with Ubuntu and `macos-15-intel`, testing Python 3.10/3.13 independently (`fail-fast: false`). The pinned Intel label avoids the reported ARM64 runner queue; this matrix does not cover ARM64. GitHub capacity/internal-server errors occur before tests and cannot be fixed by Python changes; rerun affected jobs after the service recovers. Optional real-file codec checks can be enabled with `DOROTHY_BOOT_CORPUS=/path/to/boot/samples`; these binaries are not bundled.
+
+## v0.5.0 changes
+
+- MHI2/MHI2Q `lang_data.zip` integrity checks, CSV label exports and custom archive builds integrated into the unified menu.
+- UTF-8 CSV editing with stable label ids and flags, runtime-placeholder validation and recalculated text offsets and ZIP CRC-32 values; the reference firmware MD5 marker is preserved.
+- Full language exports retain original ZIP members; no-edit CSV roundtrips return the exact original archive bytes.
+- Prepared `input/lang_data/`, language ZIP counters and archive cleanup support.
+- Updated GitHub Actions to Node 24-based checkout/setup-python v6, pinned macOS Intel runners, independent matrix jobs and cancellation of superseded runs.
 
 ## v0.4.0 changes
 
@@ -268,9 +298,10 @@ Dorothy imports only Python's standard library. Optional third-party executables
 - `.mif` VW/Seat/Skoda MHIG assets support
 - `.cff` navigation assets support
 - `.mxf` MapConfig support
+- CarPlay icon support
+- input cleanup shortcut
 - pulling original assets with `scp` into input folder
 - pushing modified assets with `scp` back into MIB/QNX
 - default credentials for MIB/QNX
 - default directories for assets in MIB/QNX
-- language files
-- wheel texture merge
+- wheel texture transform & merge
