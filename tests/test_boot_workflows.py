@@ -40,7 +40,7 @@ class BootWorkflowTests(unittest.TestCase):
     def test_counter_and_integrity_dispatch_in_read_only_batch(self):
         self.assertEqual(self.ws.counts()['boot'],1);self.assertEqual(self.ws.counts()['other'],0)
         lines=[];app=App(self.root,auto_tools=False,tell=lines.append);app.show()
-        self.assertIn('Version: v0.4.0',lines)
+        self.assertIn('Version: v0.5.0',lines)
         self.assertTrue(any('BOOT: 1' in line for line in lines))
         self.assertTrue(app.batch('1'))
         self.assertFalse(self.ws.output.exists());self.assert_unchanged()
