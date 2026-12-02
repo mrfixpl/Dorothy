@@ -305,3 +305,8 @@ Dorothy imports only Python's standard library. Optional third-party executables
 - default credentials for MIB/QNX
 - default directories for assets in MIB/QNX
 - wheel texture transform & merge
+- RSDB support
+- Gracenote support
+- `metainfo2.txt` generator?
+- porsche canim tests
+- `.kzb` tests from other Audi trains
