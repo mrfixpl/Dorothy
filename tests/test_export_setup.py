@@ -104,7 +104,7 @@ class ExportSetupTests(unittest.TestCase):
         raw=(b'\0'+b'\x11\x22\x33\xff'*4)*3
         large=b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',ihdr)+chunk(b'tEXt',b'note\0keep')+chunk(b'IDAT',zlib.compress(raw,0))+chunk(b'IEND',b'')
         smaller=compact_png(large)
-        self.assertLess(len(smaller),len(large));self.assertEqual(png_signature(large),png_signature(smaller))
+        self.assertLess(len(smaller),len(large));self.assertEqual(png_signature(large,metadata=False),png_signature(smaller,metadata=False))
         from dorothy_lib.rebuild import rebuild
         with tempfile.TemporaryDirectory() as temp:
             ws=Workspace(temp);source=ws.input/'kzb/test.kzb';source.parent.mkdir(parents=True)
@@ -123,7 +123,7 @@ class ExportSetupTests(unittest.TestCase):
             data=result.read_bytes();record=validate(data)[0][0]
             packed=data[record['offset']+4:record['offset']+4+record['size']]
             self.assertLess(len(packed),len(large))
-            self.assertEqual(png_signature(packed),png_signature(large))
+            self.assertEqual(png_signature(packed,metadata=False),png_signature(large,metadata=False))
             self.assertEqual(custom.read_bytes(),large)
             self.assertEqual(png_signature(exported),png_signature(large));self.assertEqual(source.read_bytes(),original)
 

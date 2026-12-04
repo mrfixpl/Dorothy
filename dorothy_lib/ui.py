@@ -123,8 +123,10 @@ class App:
         if action in ('1', '4', '5'):
             self.tell(self.t({'1':'integrity_note', '4':'optimise_note', '5':'custom_note'}[action]))
         self.tell('')
-        tool_formats = {'.kzb','.atlas'} if action=='4' else {'.kzb'} if action=='5' else set()
-        if self.auto_tools and any(p.suffix.lower() in tool_formats for p in paths):
+        tool_formats = {'.kzb','.atlas','.sqlite','.sqlite3','.db','.1vw'} if action=='4' else {'.kzb'} if action=='5' else set()
+        from .rsdb import EXTENSIONS, has_sqlite_header
+        if self.auto_tools and any(p.suffix.lower() in tool_formats and
+                                   (p.suffix.lower() not in EXTENSIONS or has_sqlite_header(p)) for p in paths):
             self.prepare_optimizers()
         succeeded = failed = 0
         for path in paths:

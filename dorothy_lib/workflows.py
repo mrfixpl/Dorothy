@@ -14,7 +14,7 @@ from .kzb import detect_variant, extracted_path, identify_file
 from .rebuild import rebuild, validate, read_modifications, write_new_file
 from .terminal import size_change
 from .images import png_signature, jpeg_signature, optimise, optimizer_tools, prepare_custom_texture
-from . import atlas, canim, boot, lang_data
+from . import atlas, canim, boot, lang_data, rsdb
 from .atlas import extract as extract_atlas
 
 
@@ -42,15 +42,15 @@ class Workspace:
         return [p for p in paths if not (p.suffix.lower()=='.json' and (p.parent,p.stem.casefold()) in atlas_keys)]
 
     def counts(self):
-        counts = dict.fromkeys(('kzb','canim','boot','atlas','json','lang_data','other'), 0)
+        counts = dict.fromkeys(('kzb','canim','boot','atlas','json','lang_data','rsdb','other'), 0)
         for path in self.files():
-            extension = 'lang_data' if path.suffix.lower()=='.zip' else path.suffix.lower().lstrip('.')
+            extension = 'rsdb' if path.suffix.lower() in rsdb.EXTENSIONS else 'lang_data' if path.suffix.lower()=='.zip' else path.suffix.lower().lstrip('.')
             counts[extension if extension in counts else 'other'] += 1
         return counts
 
     def asset_key(self, path):
         relative=path.resolve().relative_to(self.input.resolve())
-        family={'.kzb':'kzb','.canim':'canim','.boot':'boot','.atlas':'atlas','.json':'atlas','.zip':'lang_data'}.get(path.suffix.lower(),'other')
+        family='rsdb' if path.suffix.lower() in rsdb.EXTENSIONS else {'.kzb':'kzb','.canim':'canim','.boot':'boot','.atlas':'atlas','.json':'atlas','.zip':'lang_data'}.get(path.suffix.lower(),'other')
         parts=list(relative.parts[:-1])
         if parts and parts[0].lower() in ({'atlas','atlas_json'} if family=='atlas' else {family}):parts=parts[1:]
         return Path(family,*parts,path.stem)
@@ -194,8 +194,6 @@ def optimise_kzb(workspace, path, progress=None):
         if kind:
             textures.append((extracted_path(i, record).as_posix(), payload, kind))
     tools = optimizer_tools()
-    if any(t[2] == 'jpeg' for t in textures) and not any(tools[k] for k in ('jpegtran','jpegoptim')):
-        raise ValueError('missing_jpeg_optimizer')
     output = workspace.built_destination('optimised', path, 'optimised')
     replacements = {}
     # Working textures and tools never see paths under input/.
@@ -241,6 +239,9 @@ def pull(workspace, host, username, port, remote_folder, legacy=True):
 
 def integrity(path):
     suffix=path.suffix.lower()
+    if suffix in rsdb.EXTENSIONS:
+        info=rsdb.inspect(path)
+        return dict(objects=info['logos'],variant='RSDB SQLite',warnings=[('rsdb_empty_logos',str(info['empty']))] if info['empty'] else [])
     if suffix=='.zip':
         info=lang_data.inspect(path.read_bytes())
         return dict(objects=info['label_count'],variant='MHI2 language ZIP',warnings=[('language_marker_note',info['firmware_marker'])])
@@ -261,6 +262,7 @@ def integrity(path):
 
 def extract_file(workspace,path,resources_only=False):
     suffix=path.suffix.lower()
+    if suffix in rsdb.EXTENSIONS:raise ValueError('rsdb_action_unsupported')
     if suffix=='.kzb':return extract_kzb(workspace,path,resources_only)
     category='resources' if resources_only else 'assets'
     if suffix=='.zip':
@@ -305,6 +307,7 @@ def custom_modifications(workspace,path,ignored,allow_empty=False):
 
 def build_custom(workspace,path):
     suffix=path.suffix.lower()
+    if suffix in rsdb.EXTENSIONS:raise ValueError('rsdb_action_unsupported')
     if suffix=='.kzb':return build_custom_kzb(workspace,path)
     if suffix=='.zip':
         original=path.read_bytes()
@@ -349,6 +352,11 @@ def build_custom(workspace,path):
 
 def optimise_file(workspace,path,progress=None,notice=None):
     suffix=path.suffix.lower()
+    if suffix in rsdb.EXTENSIONS:
+        # Reject encrypted/damaged databases before attempting to optimise blobs.
+        output=workspace.built_destination('optimised',path,'optimised')
+        if notice:notice('rsdb_optimisation')
+        return rsdb.optimise_database(path,output,optimizer_tools(),progress,notice)
     if suffix=='.kzb':return optimise_kzb(workspace,path,progress)
     if suffix=='.zip':
         original=path.read_bytes();lang_data.inspect(original)

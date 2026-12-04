@@ -219,7 +219,7 @@ class PresentationTests(unittest.TestCase):
             for name in ('one.KZB','two.canim','three.atlas','three.JSON','other.bin'):(source/name).touch()
             lines=[];app=App(root,auto_tools=False,tell=lines.append,color=True);app.show()
             plain=[ANSI.sub('',line) for line in lines]
-            self.assertIn('KZB: 1 | CANIM: 1 | BOOT: 0 | ATLAS: 1 | Other: 1 | LANG ZIP: 0',plain)
+            self.assertIn('KZB: 1 | CANIM: 1 | BOOT: 0 | ATLAS: 1 | Other: 1 | LANG ZIP: 0 | RSDB: 0',plain)
             self.assertTrue(any('\x1b[36m1\x1b[0m' in line for line in lines))
             self.assertFalse(app.batch('1'))
             self.assertTrue(any('\x1b[31mFAILED:' in line for line in lines))

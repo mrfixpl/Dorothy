@@ -1,4 +1,4 @@
-"""Image integrity and conservative, lossless optimisation adapters."""
+"""Image integrity, sample-preserving optimisation and image-metadata cleanup."""
 import hashlib
 import math
 import os
@@ -25,11 +25,14 @@ def _inflate(packed, expected):
     return raw
 
 
-def png_signature(data):
-    """Validate CRCs/scanlines and fingerprint unfiltered samples + metadata.
+def png_signature(data, *, unfilter=True, metadata=True):
+    """Validate CRCs/scanlines; fingerprint samples and selected chunks.
 
     Supports all standard PNG colour types, bit depths and Adam7. The fingerprint
-    intentionally rejects colour format/metadata changes, even if visually equal.
+    rejects colour-layout changes; metadata=False ignores removable metadata.
+    Palette, transparency and APNG data always remain part of the signature.
+    unfilter=False validates CRC/zlib/row filters and hashes filtered scanlines;
+    use only for integrity or recompression that preserves those exact scanlines.
     """
     if not data.startswith(PNG):
         raise ValueError('Invalid PNG signature')
@@ -82,6 +85,14 @@ def png_signature(data):
             rows.append(((pw * bits + 7) // 8, ph))
     expected = sum((stride + 1) * height for stride, height in rows)
     raw = _inflate(bytes(packed), expected)
+    if not metadata:chunks=[(kind,body) for kind,body in chunks if png_essential(kind)]
+    if not unfilter:
+        offset=0
+        for stride,height in rows:
+            for _ in range(height):
+                if raw[offset] not in range(5):raise ValueError('Invalid PNG row filter')
+                offset+=stride+1
+        return ihdr,tuple(chunks),hashlib.sha256(raw).hexdigest()
     digest, offset = hashlib.sha256(), 0
     for stride, height in rows:
         previous = bytearray(stride)
@@ -164,6 +175,85 @@ def jpeg_signature(data):
     raise ValueError('Missing JPEG EOI')
 
 
+
+def png_essential(kind):
+    # tRNS carries transparency; APNG controls/frame payloads are not disposable.
+    return not kind[0]&32 or kind in (b'tRNS',b'acTL',b'fcTL',b'fdAT')
+
+
+def strip_png_metadata(data):
+    """Remove ancillary descriptions/profiles/EXIF, preserving decoding data."""
+    png_signature(data,unfilter=False)
+    blocks=[PNG];pos=8
+    while pos<len(data):
+        size=int.from_bytes(data[pos:pos+4],'big');kind=data[pos+4:pos+8]
+        if png_essential(kind):blocks.append(data[pos:pos+size+12])
+        pos+=size+12
+    return b''.join(blocks)
+
+
+def strip_jpeg_metadata(data):
+    """Strip APP/COM metadata without touching tables, scans or entropy bytes.
+
+    Keep normalised minimal JFIF and Adobe colour-transform markers, which can
+    affect decoding. EXIF orientation is removed without autorotation; ICC is
+    removed without colour conversion. This preserves coded image samples.
+    """
+    jpeg_signature(data)
+    result=[data[:2]];pos=2
+    while pos<len(data):
+        start=pos
+        while data[pos]==255:pos+=1
+        marker=data[pos];pos+=1
+        if marker==0xd9:
+            result.append(data[start:pos]);break
+        if marker in (0x01,*range(0xd0,0xd8)):
+            result.append(data[start:pos]);continue
+        size=int.from_bytes(data[pos:pos+2],'big');end=pos+size;body=data[pos+2:end]
+        if marker==0xe0 and body.startswith(b'JFIF\0') and len(body)>=14:
+            # Discard thumbnail and density information; keep the JFIF colour hint.
+            body=body[:7]+b'\0\0\1\0\1\0\0'
+            result.append(b'\xff\xe0'+struct.pack('>H',len(body)+2)+body)
+        elif marker==0xee and body.startswith(b'Adobe') and len(body)>=12:
+            result.append(b'\xff\xee'+struct.pack('>H',14)+body[:12])
+        elif marker!=0xfe and not 0xe0<=marker<=0xef:
+            result.append(data[start:end])
+        pos=end
+        if marker==0xda:
+            scan_start=pos
+            while True:
+                found=data.find(b'\xff',pos)
+                next_byte=found+1
+                while data[next_byte]==255:next_byte+=1
+                if data[next_byte]==0 or 0xd0<=data[next_byte]<=0xd7:
+                    pos=next_byte+1;continue
+                result.append(data[scan_start:found]);pos=found;break
+    stripped=b''.join(result)
+    if jpeg_signature(stripped)!=jpeg_signature(data):raise ValueError('JPEG metadata stripping changed image framing')
+    return stripped
+
+
+def jpeg_colour_hint(data):
+    """Conservative decoder colour hint; profiles are deliberately not consulted."""
+    jpeg_signature(data);pos=2;adobe=None;jfif=False;ids=()
+    while pos<len(data):
+        while data[pos]==255:pos+=1
+        marker=data[pos];pos+=1
+        if marker==0xd9:break
+        if marker in (0x01,*range(0xd0,0xd8)):continue
+        size=int.from_bytes(data[pos:pos+2],'big');body=data[pos+2:pos+size];pos+=size
+        if marker==0xe0 and body.startswith(b'JFIF\0'):jfif=True
+        if marker==0xee and body.startswith(b'Adobe') and len(body)>=12:adobe=body[11]
+        if marker in (0xc0,0xc1,0xc2,0xc3,0xc5,0xc6,0xc7,0xc9,0xca,0xcb,0xcd,0xce,0xcf):
+            ids=tuple(body[6:6+3*body[5]:3])
+        if marker==0xda:break  # colour hints precede the first scan
+    if len(ids)==1:return 'gray'
+    if len(ids)==3:
+        if adobe==0:return 'RGB'
+        if adobe==1 or jfif or ids==(1,2,3):return 'YCbCr'
+        if ids==(82,71,66):return 'RGB'
+    return len(ids),adobe,ids
+
 def tool_path(name):
     """Use PATH first, then optional tools shipped in an ImageOptim app bundle."""
     found = shutil.which(name)
@@ -187,10 +277,14 @@ def optimizer_tools():
 
 
 def optimise(data, kind, work, tools):
-    """Only return a smaller lossless candidate; never process source files."""
+    """Remove image metadata; retain further compression only when smaller."""
     if kind=='png':
         data=compact_png(data)
         if not any(tools.get(k) for k in ('oxipng','optipng','pngcrush')):
+            return data
+    else:
+        data=strip_jpeg_metadata(data)
+        if not any(tools.get(k) for k in ('jpegtran','jpegoptim')):
             return data
     work = Path(work)
     work.mkdir(parents=True, exist_ok=True)
@@ -199,7 +293,7 @@ def optimise(data, kind, work, tools):
     source.write_bytes(data)
     result.unlink(missing_ok=True)
     if kind == 'png':
-        before = png_signature(data)
+        before = png_signature(data,metadata=False)
         if tools.get('oxipng'):
             command = [tools['oxipng'], '-o', '2', '--nb', '--nc', '--np', '--out', str(result), str(source)]
         elif tools.get('optipng'):
@@ -210,11 +304,12 @@ def optimise(data, kind, work, tools):
             raise ValueError('missing_png_optimizer')
     else:
         before = jpeg_signature(data)
+        colour_hint=jpeg_colour_hint(data)
         if tools.get('jpegtran'):
-            command = [tools['jpegtran'], '-copy', 'all', '-optimize', '-outfile', str(result), str(source)]
+            command = [tools['jpegtran'], '-copy', 'none', '-optimize', '-outfile', str(result), str(source)]
         elif tools.get('jpegoptim'):
             # No quality/-m option: lossless entropy optimisation only.
-            command = [tools['jpegoptim'], '--preserve', str(source)]
+            command = [tools['jpegoptim'], '--strip-all', str(source)]
             result = source
         else:
             raise ValueError('missing_jpeg_optimizer')
@@ -222,18 +317,20 @@ def optimise(data, kind, work, tools):
     if completed.returncode:
         raise ValueError('Optimizer failed: ' + completed.stderr.decode(errors='replace')[-800:])
     candidate = result.read_bytes()
+    candidate=strip_png_metadata(candidate) if kind=='png' else strip_jpeg_metadata(candidate)
     if len(candidate) >= len(data):
         return data
-    after = png_signature(candidate) if kind == 'png' else jpeg_signature(candidate)
-    if before != after:
-        # E.g. PNG metadata/colour format conversion; retain original bytes.
+    after = png_signature(candidate,metadata=False) if kind == 'png' else jpeg_signature(candidate)
+    if before != after or (kind=='jpeg' and jpeg_colour_hint(candidate)!=colour_hint):
+        # Colour-layout/palette/alpha/animation or pixel changes are not allowed.
         return data
     return candidate
 
 
 def compact_png(data):
-    """Recompress IDAT without changing samples, filters, colour layout or metadata."""
-    before = png_signature(data)
+    """Remove image metadata and recompress IDAT; retain pixel/alpha/animation data."""
+    before = png_signature(data,unfilter=False,metadata=False)
+    data=strip_png_metadata(data)
     pos = 8; chunks = []; packed = bytearray()
     while pos < len(data):
         size = int.from_bytes(data[pos:pos+4], 'big')
@@ -259,7 +356,7 @@ def compact_png(data):
             if not inserted: blocks.append(replacement); inserted=True
         else: blocks.append(block)
     result=b''.join(blocks)
-    if len(result)>=len(data) or png_signature(result)!=before: return data
+    if len(result)>=len(data) or png_signature(result,unfilter=False,metadata=False)!=before: return data
     return result
 
 
@@ -268,6 +365,6 @@ def prepare_custom_texture(data, suffix, work, tools):
     suffix=suffix.lower()
     if suffix=='.png':
         return optimise(data,'png',work,tools)
-    if suffix in ('.jpg','.jpeg') and any(tools.get(k) for k in ('jpegtran','jpegoptim')):
+    if suffix in ('.jpg','.jpeg'):
         return optimise(data,'jpeg',work,tools)
     return data
