@@ -350,3 +350,6 @@ Dorothy imports only Python's standard library. Optional third-party executables
 - `metainfo2.txt` generator?
 - porsche canim tests
 - `.kzb` tests from other Audi trains
+- changelog in separate .MD
+- usage examples in separate .MD
+- todos in separate .MD
