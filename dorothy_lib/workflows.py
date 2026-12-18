@@ -1,20 +1,21 @@
 """Processing workflows: input is read-only; generated assets go to output.
 Explicit archive/cleanup is implemented separately in session_archive.
 """
+from .compression import compress_zlib
+
 import json
 import hashlib
 from pathlib import Path
 import re
 import subprocess
 import tempfile
-import zlib
 import struct
 
 from .kzb import detect_variant, extracted_path, identify_file
 from .rebuild import rebuild, validate, read_modifications, write_new_file
 from .terminal import size_change
 from .images import png_signature, jpeg_signature, optimise, optimizer_tools, prepare_custom_texture
-from . import atlas, canim, boot, lang_data, rsdb
+from . import atlas, canim, boot, lang_data, rsdb, mif
 from .atlas import extract as extract_atlas
 
 
@@ -39,18 +40,22 @@ class Workspace:
             return [p for p in paths if p.suffix.lower()==suffix]
         atlas_keys={(p.parent,p.stem.casefold()) for p in paths if p.suffix.lower()=='.atlas'}
         # Each atlas + JSON pair is one job; its JSON is still fully validated.
-        return [p for p in paths if not (p.suffix.lower()=='.json' and (p.parent,p.stem.casefold()) in atlas_keys)]
+        return [p for p in paths if not (p.suffix.lower()=='.json' and (p.parent,p.stem.casefold()) in atlas_keys) and not mif.is_companion(p)]
 
     def counts(self):
-        counts = dict.fromkeys(('kzb','canim','boot','atlas','json','lang_data','rsdb','other'), 0)
+        counts = dict.fromkeys(('kzb','canim','boot','atlas','json','lang_data','rsdb','mif','other'), 0)
         for path in self.files():
+            if mif.is_companion(path):continue
             extension = 'rsdb' if path.suffix.lower() in rsdb.EXTENSIONS else 'lang_data' if path.suffix.lower()=='.zip' else path.suffix.lower().lstrip('.')
             counts[extension if extension in counts else 'other'] += 1
         return counts
 
+    def input_file_count(self):
+        return sum(p.suffix.lower()!='.json' and not mif.is_companion(p) for p in self.files())
+
     def asset_key(self, path):
         relative=path.resolve().relative_to(self.input.resolve())
-        family='rsdb' if path.suffix.lower() in rsdb.EXTENSIONS else {'.kzb':'kzb','.canim':'canim','.boot':'boot','.atlas':'atlas','.json':'atlas','.zip':'lang_data'}.get(path.suffix.lower(),'other')
+        family='rsdb' if path.suffix.lower() in rsdb.EXTENSIONS else {'.kzb':'kzb','.canim':'canim','.boot':'boot','.atlas':'atlas','.json':'atlas','.zip':'lang_data','.mif':'mif'}.get(path.suffix.lower(),'other')
         parts=list(relative.parts[:-1])
         if parts and parts[0].lower() in ({'atlas','atlas_json'} if family=='atlas' else {family}):parts=parts[1:]
         return Path(family,*parts,path.stem)
@@ -239,6 +244,10 @@ def pull(workspace, host, username, port, remote_folder, legacy=True):
 
 def integrity(path):
     suffix=path.suffix.lower()
+    if suffix=='.mif':
+        _,info,_=mif.load(path)
+        return dict(objects=info['image_count'],variant='MHIG ESOMIF',warnings=[('mif_warning',message) for message in info['warnings']])
+    if path.name.lower() in mif.COMPANIONS:raise ValueError('mif_orphan_companion')
     if suffix in rsdb.EXTENSIONS:
         info=rsdb.inspect(path)
         return dict(objects=info['logos'],variant='RSDB SQLite',warnings=[('rsdb_empty_logos',str(info['empty']))] if info['empty'] else [])
@@ -269,6 +278,10 @@ def extract_file(workspace,path,resources_only=False):
         target=workspace.destination(category,workspace.asset_key(path))
         info=lang_data.extract(path,target,resources_only)
         return target,info['label_count']
+    if suffix=='.mif':
+        target=workspace.destination(category,workspace.asset_key(path))
+        info=mif.extract(path,target,resources_only)
+        return target,info['image_count']
     if suffix=='.atlas':
         target=workspace.destination(category,workspace.asset_key(path))
         return atlas.extract(path,target,resources_only)
@@ -308,6 +321,13 @@ def custom_modifications(workspace,path,ignored,allow_empty=False):
 def build_custom(workspace,path):
     suffix=path.suffix.lower()
     if suffix in rsdb.EXTENSIONS:raise ValueError('rsdb_action_unsupported')
+    if suffix=='.mif':
+        mods=custom_modifications(workspace,path,{'manifest.json'})
+        result,changes,companions=mif.rebuild(path,mods)
+        output=workspace.built_destination('custom',path,'custom')
+        for name,data in companions.items():write_new_file(output.parent/name,data)
+        write_new_file(output,result)
+        return output,len(changes)
     if suffix=='.kzb':return build_custom_kzb(workspace,path)
     if suffix=='.zip':
         original=path.read_bytes()
@@ -352,6 +372,14 @@ def build_custom(workspace,path):
 
 def optimise_file(workspace,path,progress=None,notice=None):
     suffix=path.suffix.lower()
+    if suffix=='.mif':
+        original,info,companions=mif.load(path)
+        if notice:notice('mif_optimisation')
+        result,changes=mif.assemble(original,info,optimise=True,progress=progress)
+        output=workspace.built_destination('optimised',path,'optimised')
+        for name,data in companions.items():write_new_file(output.parent/name,data)
+        write_new_file(output,result)
+        return output,len(changes),len(original)-len(result)
     if suffix in rsdb.EXTENSIONS:
         # Reject encrypted/damaged databases before attempting to optimise blobs.
         output=workspace.built_destination('optimised',path,'optimised')
@@ -374,11 +402,7 @@ def optimise_file(workspace,path,progress=None,notice=None):
     if suffix=='.canim':
         data=path.read_bytes();info,raw=canim.inspect(data)
         if notice:notice('canim_optimisation')
-        best=data
-        for strategy in (zlib.Z_DEFAULT_STRATEGY,zlib.Z_FILTERED,zlib.Z_RLE,zlib.Z_HUFFMAN_ONLY):
-            encoder=zlib.compressobj(9,zlib.DEFLATED,zlib.MAX_WBITS,8,strategy)
-            candidate=encoder.compress(raw)+encoder.flush()
-            if len(candidate)<len(best):best=candidate
+        best=compress_zlib(raw,data)
         if canim.inspect(best)[1]!=raw:raise ValueError('CANIM optimisation changed decoded data')
         output=workspace.built_destination('optimised',path,'optimised')
         write_new_file(output,best)

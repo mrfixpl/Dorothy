@@ -169,7 +169,7 @@ class RsdbWorkflowTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             root=Path(temp);shutil.copytree(ROOT/'config',root/'config');ws=Workspace(root)
             ws.input.mkdir();(ws.input/'encrypted.sqlite').write_bytes(b'ciphertext')
-            with patch.object(App,'prepare_optimizers',side_effect=AssertionError('No tools for encrypted RSDB')):
+            with patch.object(App,'prepare_optimizers',side_effect=AssertionError('No tools for encrypted RSDB')),patch.object(App,'prepare_zopfli',side_effect=AssertionError('No Zopfli for encrypted RSDB')):
                 self.assertFalse(App(root,tell=lambda _:None).batch('4'))
 
     def test_encrypted_input_does_not_prevent_other_jobs(self):

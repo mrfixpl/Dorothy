@@ -1,0 +1,472 @@
+{
+  "release": "0.7.0",
+  "date": "2026-12-18",
+  "methodology": {
+    "baseline": "Previous zlib strategy candidates, Zopfli disabled, identical verification pipeline.",
+    "external_image_tools": false,
+    "original_stream_retained_if_smaller": true,
+    "timings": "Local elapsed seconds, workflow and validation included; concurrent experiments/shared host, not isolated CPU timings.",
+    "scope": "Representative provided files; RSDB limited to blob hashes from first 128 nonempty logo rows; no estimate for full-database Zopfli savings.",
+    "hardware_runtime_tested": false
+  },
+  "core": {
+    "python": "3.15.3",
+    "platform": "macOS-15.8.4-x86_64-i386-64bit-Mach-O",
+    "zlib": "1.2.12",
+    "zopfli": "0.4.3",
+    "iterations": "15 below 1 MiB; 5 otherwise",
+    "external_image_tools": false,
+    "files": [
+      {
+        "source": "mif/MHIG_EU_SK_K1552/skin0/Images/0303070205/images.mif",
+        "original_bytes": 2990347,
+        "source_sha256": "b603f48536ad48e355d83f936d46c013efaeb5332b27b08f0300f2e066dd335a",
+        "runs": {
+          "zlib": {
+            "output": "zlib/output/optimised/mif/MHIG_EU_SK_K1552/skin0/Images/0303070205/images/images_optimised.mif",
+            "bytes": 2927530,
+            "seconds": 4.427,
+            "changed_textures": 55,
+            "saved_bytes": 62817,
+            "sha256": "106a5349686ad16ebdd062cf244b4d9ec991a7e7b96c31351135947b759669ec"
+          },
+          "zopfli": {
+            "output": "zopfli/output/optimised/mif/MHIG_EU_SK_K1552/skin0/Images/0303070205/images/images_optimised.mif",
+            "bytes": 2704097,
+            "seconds": 243.015,
+            "changed_textures": 57,
+            "saved_bytes": 286250,
+            "sha256": "1d2c98f4fe889ca0055f31b1ab39a6a1668ab1b4c5a88ad6c68e858036038142"
+          }
+        },
+        "source_unchanged": true,
+        "companions_unchanged": true,
+        "additional_saved_bytes": 223433,
+        "additional_percent": 7.6321
+      },
+      {
+        "source": "mif/MHIG_EU_SK_K1552/skin1/images.mif",
+        "original_bytes": 3851581,
+        "source_sha256": "9ad511561472be550f2f758d56a573892ff522e89dea0829befad5e37859e0a7",
+        "runs": {
+          "zlib": {
+            "output": "zlib/output/optimised/mif/MHIG_EU_SK_K1552/skin1/images/images_optimised.mif",
+            "bytes": 3748551,
+            "seconds": 6.554,
+            "changed_textures": 1337,
+            "saved_bytes": 103030,
+            "sha256": "be2e92d75f3a5261dce668ae41ebf3c4a1a4e7c7ee5a74de25ad89ac4a9b7e5b"
+          },
+          "zopfli": {
+            "output": "zopfli/output/optimised/mif/MHIG_EU_SK_K1552/skin1/images/images_optimised.mif",
+            "bytes": 3514632,
+            "seconds": 673.334,
+            "changed_textures": 1436,
+            "saved_bytes": 336949,
+            "sha256": "91a56933579c9f8e301b03e9dc93001c981bd709553646f07999510374c35daa"
+          }
+        },
+        "source_unchanged": true,
+        "companions_unchanged": true,
+        "additional_saved_bytes": 233919,
+        "additional_percent": 6.2403
+      },
+      {
+        "source": "mif/MHIG_EU_SK_K1552/skin0/Images/RadioPresetLogos/images.mif",
+        "original_bytes": 7391558,
+        "source_sha256": "7bc6314e819faf68d859c71751a15392a2fc3fbf9bfebff0592242e33f59a9f6",
+        "runs": {
+          "zlib": {
+            "output": "zlib/output/optimised/mif/MHIG_EU_SK_K1552/skin0/Images/RadioPresetLogos/images/images_optimised.mif",
+            "bytes": 7238387,
+            "seconds": 8.345,
+            "changed_textures": 653,
+            "saved_bytes": 153171,
+            "sha256": "7340d3b87f6386d1d1c26f4dbef1be6e1d833456ab0815597b08d8d3ce901877"
+          },
+          "zopfli": {
+            "output": "zopfli/output/optimised/mif/MHIG_EU_SK_K1552/skin0/Images/RadioPresetLogos/images/images_optimised.mif",
+            "bytes": 6859388,
+            "seconds": 532.518,
+            "changed_textures": 654,
+            "saved_bytes": 532170,
+            "sha256": "0e19c7f402359226cbc0587e5266680d2cd24fa43de393eba44fe63c9b422f22"
+          }
+        },
+        "source_unchanged": true,
+        "companions_unchanged": true,
+        "additional_saved_bytes": 378999,
+        "additional_percent": 5.236
+      },
+      {
+        "source": "boot/MST2_EU_VW_ZR_P0480T/startup_15.boot",
+        "original_bytes": 797975,
+        "source_sha256": "e8f24795ca13d37cc021ce0170491736c86b7b7cfc6dc37b23e8d0b40d035ea9",
+        "runs": {
+          "zlib": {
+            "output": "zlib/output/optimised/boot/MST2_EU_VW_ZR_P0480T/startup_15/startup_15_optimised.boot",
+            "bytes": 797401,
+            "seconds": 1.479,
+            "changed_textures": 6,
+            "saved_bytes": 574,
+            "sha256": "8f9a705081f08588b2d6f515e36c45cd671cbfe7013f463232e11108685bc766"
+          },
+          "zopfli": {
+            "output": "zopfli/output/optimised/boot/MST2_EU_VW_ZR_P0480T/startup_15/startup_15_optimised.boot",
+            "bytes": 719268,
+            "seconds": 82.879,
+            "changed_textures": 31,
+            "saved_bytes": 78707,
+            "sha256": "d46c98ab6407f5dd6fec841dbeb9fe502af4c504c2e25b7f6fb59a6c516a9d82"
+          }
+        },
+        "source_unchanged": true,
+        "companions_unchanged": true,
+        "additional_saved_bytes": 78133,
+        "additional_percent": 9.7985
+      },
+      {
+        "source": "canim/MHIG_ER_SKG11/skoda_regular1.canim",
+        "original_bytes": 132741,
+        "source_sha256": "55099b30aa980fe6699c166c0c059308f899e0d64d6f289bf2aafa363d54136f",
+        "runs": {
+          "zlib": {
+            "output": "zlib/output/optimised/canim/MHIG_ER_SKG11/skoda_regular1/skoda_regular1_optimised.canim",
+            "bytes": 127006,
+            "seconds": 0.305,
+            "changed_textures": 0,
+            "saved_bytes": 5735,
+            "sha256": "ba82c1b375097c620556457d1dd64d9113ef87e7222c1d72987e077ebc5d8d65"
+          },
+          "zopfli": {
+            "output": "zopfli/output/optimised/canim/MHIG_ER_SKG11/skoda_regular1/skoda_regular1_optimised.canim",
+            "bytes": 114763,
+            "seconds": 7.437,
+            "changed_textures": 0,
+            "saved_bytes": 17978,
+            "sha256": "a2b1338347c5b407c8bf0e4295b30096784b350610037f7136251070f9912507"
+          }
+        },
+        "source_unchanged": true,
+        "companions_unchanged": true,
+        "additional_saved_bytes": 12243,
+        "additional_percent": 9.6397
+      },
+      {
+        "source": "canim/MHI2_ER_AU37x/A3_3_Tuerer_NavigationPlus.canim",
+        "original_bytes": 469703,
+        "source_sha256": "31603d70396ceb35d709fe42d013d0063eb59fc4e659d9275d76a9c924826c3b",
+        "runs": {
+          "zlib": {
+            "output": "zlib/output/optimised/canim/MHI2_ER_AU37x/A3_3_Tuerer_NavigationPlus/A3_3_Tuerer_NavigationPlus_optimised.canim",
+            "bytes": 461170,
+            "seconds": 0.584,
+            "changed_textures": 0,
+            "saved_bytes": 8533,
+            "sha256": "62998ec34091e7ae620a945da8c519bf16b641f00927338d967bc76bc1661c26"
+          },
+          "zopfli": {
+            "output": "zopfli/output/optimised/canim/MHI2_ER_AU37x/A3_3_Tuerer_NavigationPlus/A3_3_Tuerer_NavigationPlus_optimised.canim",
+            "bytes": 416596,
+            "seconds": 6.852,
+            "changed_textures": 0,
+            "saved_bytes": 53107,
+            "sha256": "843378c8b2539c8ffebf453b12b69bcb762206a0534e074b35205b219c62d37b"
+          }
+        },
+        "source_unchanged": true,
+        "companions_unchanged": true,
+        "additional_saved_bytes": 44574,
+        "additional_percent": 9.6654
+      },
+      {
+        "source": "canim/MHI2_TT/AudiMIBHigh_SUA_A3.canim",
+        "original_bytes": 358328,
+        "source_sha256": "bcd95e4a588e33f60d9343bb234a2e52ac8bbd61fd03012be60ca1375199ab93",
+        "runs": {
+          "zlib": {
+            "output": "zlib/output/optimised/canim/MHI2_TT/AudiMIBHigh_SUA_A3/AudiMIBHigh_SUA_A3_optimised.canim",
+            "bytes": 349846,
+            "seconds": 0.68,
+            "changed_textures": 0,
+            "saved_bytes": 8482,
+            "sha256": "c281d3af0ae7c63b160fdefe74644a1ecffc9d3e6ac843e705f2213bdcd75ce6"
+          },
+          "zopfli": {
+            "output": "zopfli/output/optimised/canim/MHI2_TT/AudiMIBHigh_SUA_A3/AudiMIBHigh_SUA_A3_optimised.canim",
+            "bytes": 319516,
+            "seconds": 10.046,
+            "changed_textures": 0,
+            "saved_bytes": 38812,
+            "sha256": "4b5df9d680428b2907d97070c7d3c2058ac9dd9aaad1706358e3fee72809c089"
+          }
+        },
+        "source_unchanged": true,
+        "companions_unchanged": true,
+        "additional_saved_bytes": 30330,
+        "additional_percent": 8.6695
+      },
+      {
+        "source": "kzb/ARA_AU493.kzb",
+        "original_bytes": 842409,
+        "source_sha256": "2a162124f3f11a589ec36a6ef2359278aec4a5bfa77a826719834ad7ce1c41bb",
+        "runs": {
+          "zlib": {
+            "output": "zlib/output/optimised/kzb/ARA_AU493/ARA_AU493_optimised.kzb",
+            "bytes": 836907,
+            "seconds": 7.027,
+            "changed_textures": 3,
+            "saved_bytes": 5502,
+            "sha256": "5410aeb00b1818fc2d45f45ab7b69d1f72144312f4a82dfad599ae6a12baba41"
+          },
+          "zopfli": {
+            "output": "zopfli/output/optimised/kzb/ARA_AU493/ARA_AU493_optimised.kzb",
+            "bytes": 791846,
+            "seconds": 69.371,
+            "changed_textures": 6,
+            "saved_bytes": 50563,
+            "sha256": "470acad45d6f423109c7d2845a50c6a56f2d92dadd2166aba1f0c3c7faf4bd2b"
+          }
+        },
+        "source_unchanged": true,
+        "companions_unchanged": true,
+        "additional_saved_bytes": 45061,
+        "additional_percent": 5.3842
+      },
+      {
+        "source": "kzb_VC/AU334-5_Basic_Tubes.kzb",
+        "original_bytes": 1505761,
+        "source_sha256": "130d23538297c086caf4f11166eb7aaaf487b1baf0b63879b344774f8ca44b96",
+        "runs": {
+          "zlib": {
+            "output": "zlib/output/optimised/kzb/kzb_VC/AU334-5_Basic_Tubes/AU334-5_Basic_Tubes_optimised.kzb",
+            "bytes": 1501543,
+            "seconds": 5.805,
+            "changed_textures": 6,
+            "saved_bytes": 4218,
+            "sha256": "748ebb875212516460c02e0d6acf4e6fbcb6dfc4e46c37d65932772cd4cab22f"
+          },
+          "zopfli": {
+            "output": "zopfli/output/optimised/kzb/kzb_VC/AU334-5_Basic_Tubes/AU334-5_Basic_Tubes_optimised.kzb",
+            "bytes": 1471710,
+            "seconds": 54.286,
+            "changed_textures": 21,
+            "saved_bytes": 34051,
+            "sha256": "1110269a334d494ce4b16e65d83547f3ad6ee43f1a1f644aaae0672edc9281be"
+          }
+        },
+        "source_unchanged": true,
+        "companions_unchanged": true,
+        "additional_saved_bytes": 29833,
+        "additional_percent": 1.9868
+      },
+      {
+        "source": "atlas_VC/atlas_full_LA.atlas",
+        "original_bytes": 1956087,
+        "source_sha256": "84e86afcf312376b710f994d230f2e2889b2baa4c5a51a622ba205626bfd2e7c",
+        "runs": {
+          "zlib": {
+            "output": "zlib/output/optimised/atlas/atlas_VC/atlas_full_LA/atlas_full_LA_optimised.atlas",
+            "bytes": 1956087,
+            "seconds": 1.046,
+            "changed_textures": 0,
+            "saved_bytes": 0,
+            "sha256": "84e86afcf312376b710f994d230f2e2889b2baa4c5a51a622ba205626bfd2e7c",
+            "exported_png_bytes": 459618
+          },
+          "zopfli": {
+            "output": "zopfli/output/optimised/atlas/atlas_VC/atlas_full_LA/atlas_full_LA_optimised.atlas",
+            "bytes": 1956087,
+            "seconds": 97.573,
+            "changed_textures": 0,
+            "saved_bytes": 0,
+            "sha256": "84e86afcf312376b710f994d230f2e2889b2baa4c5a51a622ba205626bfd2e7c",
+            "exported_png_bytes": 431502
+          }
+        },
+        "source_unchanged": true,
+        "companions_unchanged": true,
+        "additional_saved_bytes": 0,
+        "additional_percent": 0.0
+      }
+    ]
+  },
+  "rsdb_sample": {
+    "python": "3.15.3",
+    "platform": "macOS-15.8.4-x86_64-i386-64bit-Mach-O",
+    "zlib": "1.2.12",
+    "zopfli": "0.4.3",
+    "iterations": "15 below 1 MiB; 5 otherwise",
+    "external_image_tools": false,
+    "files": [
+      {
+        "source": "rsdb/MQB2_Europe_v1.10.70/stl.1vw",
+        "original_bytes": 115814400,
+        "source_sha256": "2ae2150e7061679eec4a2466fa8ec662889c39e485cfc904d6e5babc2bfe7f21",
+        "runs": {
+          "zlib": {
+            "output": "zlib/output/optimised/rsdb/MQB2_Europe_v1.10.70/stl/stl_optimised.1vw",
+            "bytes": 115515392,
+            "seconds": 13.282,
+            "changed_textures": 162,
+            "saved_bytes": 299008,
+            "sha256": "05636f6cb48bc4aadb570cce16a09aba5e61943e80eff8e3b9080d26df65421e",
+            "sample_unique_logos": 128,
+            "sample_original_bytes": 1170102,
+            "sample_optimised_bytes": 1063833
+          },
+          "zopfli": {
+            "output": "zopfli/output/optimised/rsdb/MQB2_Europe_v1.10.70/stl/stl_optimised.1vw",
+            "bytes": 115429376,
+            "seconds": 106.077,
+            "changed_textures": 162,
+            "saved_bytes": 385024,
+            "sha256": "4d6c38eeff4f25ea69524331d73e31e77242b5f8b61e36f5869481c7eb170e88",
+            "sample_unique_logos": 128,
+            "sample_original_bytes": 1170102,
+            "sample_optimised_bytes": 995848
+          }
+        },
+        "scope": {
+          "rsdb_logo_limit": 128,
+          "selected_logo_ids": [
+            100,
+            10000,
+            10002,
+            10003,
+            10005,
+            10006,
+            10008,
+            10009,
+            10010,
+            10011,
+            10012,
+            10013,
+            10014,
+            10016,
+            10017,
+            10018,
+            10021,
+            10022,
+            10023,
+            10024,
+            10025,
+            10026,
+            10032,
+            10033,
+            10034,
+            10036,
+            10038,
+            10039,
+            10042,
+            10043,
+            10044,
+            10045,
+            10047,
+            10048,
+            10049,
+            10050,
+            10051,
+            10052,
+            10053,
+            10055,
+            10056,
+            10057,
+            10058,
+            10059,
+            10060,
+            10061,
+            10063,
+            10064,
+            10066,
+            10067,
+            10069,
+            10070,
+            10071,
+            10073,
+            10074,
+            10075,
+            10076,
+            10078,
+            10079,
+            10080,
+            10081,
+            10082,
+            10085,
+            10086,
+            10088,
+            10089,
+            10090,
+            10091,
+            10093,
+            10094,
+            10095,
+            10096,
+            10097,
+            10098,
+            10099,
+            10100,
+            10101,
+            10102,
+            10103,
+            10104,
+            10106,
+            10109,
+            10111,
+            10112,
+            10115,
+            10118,
+            10120,
+            10121,
+            10123,
+            10124,
+            10125,
+            10126,
+            10127,
+            10128,
+            10129,
+            10130,
+            10131,
+            10132,
+            10133,
+            10134,
+            10135,
+            10138,
+            10140,
+            10143,
+            10144,
+            10145,
+            10146,
+            10147,
+            10148,
+            10150,
+            10151,
+            10153,
+            10154,
+            10156,
+            10157,
+            10159,
+            10160,
+            10164,
+            10166,
+            10167,
+            10168,
+            10169,
+            10172,
+            10173,
+            10174,
+            10179,
+            10180,
+            10181
+          ],
+          "unique_selected_blobs": 128,
+          "note": "Only selected blob hashes optimised; other logos unchanged. Entire SQLite copy verified."
+        },
+        "source_unchanged": true,
+        "companions_unchanged": true,
+        "additional_saved_bytes": 86016,
+        "additional_percent": 0.0745
+      }
+    ]
+  }
+}

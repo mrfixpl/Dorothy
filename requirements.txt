@@ -1,0 +1,2 @@
+# Optional manual installation. CLI downloads a pinned private wheel automatically; --offline uses installed/cached Zopfli or zlib.
+zopfli==0.4.3

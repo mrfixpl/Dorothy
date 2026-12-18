@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """MST2 SCRT/MIFA BOOT parsing, colour conversion and reference-based rebuilding.
-Python 3.10+, standard library only. Used by Dorothy workflows.
+Python 3.10+; optional Zopfli for stronger lossless compression. Used by Dorothy workflows.
 """
+from .compression import compress_zlib
+
 import csv
 from functools import lru_cache
 import hashlib
@@ -223,10 +225,7 @@ def _assemble(original,info,pixels,optimise=False,progress=None):
         stored=native+bytes(r['decoded_padding_bytes'])
         packed=old if native==r['pixels'] else zlib.compress(stored,9)
         if optimise or native!=r['pixels']:
-            for strategy in (zlib.Z_DEFAULT_STRATEGY,zlib.Z_FILTERED,zlib.Z_RLE,zlib.Z_HUFFMAN_ONLY):
-                encoder=zlib.compressobj(9,zlib.DEFLATED,zlib.MAX_WBITS,8,strategy)
-                candidate=encoder.compress(stored)+encoder.flush()
-                if len(candidate)<len(packed):packed=candidate
+            packed=compress_zlib(stored,packed)
         blocks.append(struct.pack('<2I',r['width'],r['height'])+packed)
     offset=info['table_end'];offsets=[]
     for block in blocks:offsets.append(offset);offset+=len(block)

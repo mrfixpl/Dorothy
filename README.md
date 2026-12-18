@@ -1,4 +1,4 @@
-# Dorothy v0.6.0
+# Dorothy v0.7.0
 
 ```text
   _____                  _   _
@@ -11,12 +11,12 @@
     You're Not in .kzb Anymore... |___/
 ```
 
-Unofficial CLI toolbox for Kanzi Studio and startup animation files from VAG MIB2 (including MST2 BOOT) and Virtual Cockpit.
+Unofficial CLI toolbox for Kanzi Studio and startup animation files from VAG MIB1/MIB2 (including MHIG skins and MST2 BOOT) and Virtual Cockpit.
 
 ## Quick start
 
 1. Download or clone the **whole repository**; keep `dorothy.py`, `dorothy_lib/` and `config/` together.
-2. Install Python **3.10+**. There are no pip dependencies.
+2. Install Python **3.10+**. No manual pip installation is required. Core inspection/extraction uses only the standard library; optimisation/custom builds automatically download a verified Zopfli binary when needed (see below).
 3. Place originals in the prepared input subfolders, keeping atlas/JSON pairs together:
 
 ```text
@@ -29,6 +29,13 @@ input/
     TT/AudiMIBHigh_SUA_A3.canim
   boot/
     MST2/startup_1.boot
+  mif/
+    MHIG/skin1/images.mif
+    MHIG/skin1/images.res
+    MHIG/skin1/mapping.txt
+    MHIG/skin0/Images/0300000000/images.mif
+    MHIG/skin0/Images/0300000000/imageidmap.res
+    MHIG/skin0/Images/0300000000/mapping.txt
   rsdb/
     MQB2/stl.1vw
     MH2p/VW_STL_DB.sqlite
@@ -41,13 +48,13 @@ input/
 
 4. Run `python3 dorothy.py`, choose a shortcut and press ENTER.
 
-The workspace lives next to `dorothy.py` regardless of the terminal's current directory. Scanning is recursive, including brand/model subfolders. Formats are selected by extension rather than folder name. Existing files directly in `input/` remain supported. An atlas and matching same-stem JSON count as **one displayed input file and one processing job**; JSON companions are omitted from the displayed file/type counts and validated with the atlas. Extension matching is case-insensitive. Missing JSON uses UID asset names. Orphan JSON, unsupported files and malformed inputs are reported, not silently marked valid. Hidden files are ignored; symbolic input/custom paths are not supported.
+The workspace lives next to `dorothy.py` regardless of the terminal's current directory. Scanning is recursive, including brand/model subfolders. Formats are selected by extension rather than folder name. Existing files directly in `input/` remain supported. An atlas and matching same-stem JSON count as **one displayed input file and one processing job**; JSON companions are omitted from the displayed file/type counts and validated with the atlas. MIF `images.res`/`imageidmap.res` and `mapping.txt` companions are also grouped with their same-folder MIF and omitted from displayed file/type totals. Extension matching is case-insensitive. Missing JSON uses UID asset names. Orphan JSON, unsupported files and malformed inputs are reported, not silently marked valid. Hidden files are ignored; symbolic input/custom paths are not supported.
 
 **Processing tasks 1–5 never write to `input/`.** Generated assets go to `output/`; language preferences go to `config/settings.json`. The explicit `A` archive/cleanup action saves a verified backup in `archives/` before removing session files from `input/`, `output/` and `custom/`. The repository includes empty folder placeholders only, never vehicle assets. `R` rescans the input; completed tasks return to the menu. Existing outputs are preserved by numbered output folders. Ctrl+C interrupts a task; EOF exits.
 
 ## Unified menu
 
-The version appears below the banner. The startup screen shows input file and processing-job counts, with separate counters for KZB, CANIM, BOOT, ATLAS, language ZIPs, RSDB databases and other files. JSON files are excluded from the displayed file/type totals. Orphan JSON still produces a validation error. Blank lines separate processing notes, completed files and the batch summary.
+The version appears below the banner. The startup screen shows input file and processing-job counts, with separate counters for KZB, CANIM, BOOT, ATLAS, language ZIPs, RSDB databases, MIF containers and other files. JSON and recognised MIF companions are excluded from the displayed file/type totals. Orphan JSON still produces a validation error. Blank lines separate processing notes, completed files and the batch summary.
 
 | Shortcut | Task |
 |---|---|
@@ -74,11 +81,30 @@ Outputs preserve a **format + relative folder + source stem** identity, preventi
 | KZB | Only indexed `Resource Files/` (PNG, JPG, TTF, generic resources) + manifest | All indexed engine objects/resources + manifest |
 | CANIM | `img_<ID>.png` textures + manifest | Textures, `commands.bin`, `header.bin`, decoded `container.anim` and manifest |
 | BOOT | Editable RGB PNGs under `images/` + manifest | RGB PNGs, native PNG-carrier `.mib` files under `raw/`, exact compressed image records, header/commands/MIFA/offset/trailer binaries, command CSV, readable pseudocode and manifest |
+| MIF + RES/mapping | Named L/LA/RGBA PNGs under `images/` + original companions and manifest | PNGs, exact compressed `records/*.bin`, `header.bin`, `footer.bin`, companions and manifest |
 | Language ZIP | UTF-8 label CSVs under `labels/resources/<module>/` + manifest | CSVs plus exact original ZIP members under `original/` + manifest |
 | Atlas + JSON | Named PNGs under `images/` + manifest | PNGs plus `atlas.png`, `header.bin`, `maxrect.bin`, original `mapping.json` when available and manifest |
 
 Extraction does not run optimisers or download optimisation tools. Embedded PNG/JPEG and other KZB resources are copied byte-for-byte. CANIM/BOOT/atlas store native pixel buffers, so Dorothy wraps decoded pixels in ordinary lossless PNG files for editing; their PNG encoding is newly generated, while original sample values and alpha are preserved. BOOT RGB previews still require the documented packed-colour conversion; native `.mib` exports and compressed records preserve the native data. Full-export binary metadata remains unchanged. Interrupted extraction may leave partial output. Generated container files are checked before being published to their final path.
 
+
+## MHIG image skins: images.mif, RES and mapping.txt
+
+Place each image set in its own folder under `input/mif/`, retaining its original subfolders. Keep `images.mif`, `mapping.txt` and either `images.res` (skin1/skin2, `SkrX`) or `imageidmap.res` (skin0 image sets, `Skr0`) together. File matching is case-insensitive. One MIF and its companions form one processing job. Multiple MIF files sharing the same companion folder are rejected as ambiguous; unrelated skin files such as fonts, view scripts, `.car`/`.clm`/`.ops` and i18n `.res` are outside this image-container feature and are reported separately if copied into input.
+
+All options **1–5** support observed `ESOMIF` containers:
+
+- **1:** validate image headers, exact zlib ends/checksums/native lengths, footer count/id/offset table and footer boundaries. Check the same UID in MIF/RES/text mapping, known RES typed-vector layouts, image references, state-vector ranges and agreement of codeGen/day/night references across companions.
+- **2:** export every indexed image once as a standard PNG, using the first mapped original name beneath `images/`. For example, an image can be exported as `images/CarImages/Car/Bordcomputer/Car.png`. Preserve L, LA and RGBA sample layouts. Original RES/text companions and a manifest accompany the PNGs.
+- **3:** the same assets plus `header.bin`, exact compressed image `records/*.bin` and `footer.bin`; concatenating these binary partitions reproduces the original MIF.
+- **4:** try lossless zlib strategies and optional Zopfli per native image, retaining the smallest stream including the original. No external PNG optimiser is needed because MIF stores raw pixels, not PNG files. Recalculate footer positions/offset entries and copy companions unchanged beside `<stem>_optimised.mif`.
+- **5:** rebuild from same-size PNG replacements under `custom/<source identity>/`, recalculating offsets and stream lengths. For example, `input/mif/MHIG/skin1/images.mif` uses `custom/mif/MHIG/skin1/images/images/<mapped path>.png`. Copy the extracted tree or only modified PNGs, keeping the exact exported paths. Output is `<stem>_custom.mif` with unchanged RES/text companions.
+
+A MIF image id can have many codeGen ids, filenames and day/night aliases. The manifest retains every mapping, including `-1` entries for unavailable resources. Original mapping subdirectories are used directly under `images/`, without per-image id folders. Conflicting output paths for different image ids are rejected to prevent overwrites. A shared texture is exported once: editing its PNG changes every alias referencing that MIF id. Do not invent replacements for `-1` entries. When mapping.txt is absent, `Skr0` can supply original names; `SkrX` provides ids but no filenames, so numeric names are used with a notice. A standalone MIF can be processed with numeric names when no companions exist. Missing companions are reported; unsupported or mismatched companions are rejected.
+
+Custom imports preserve original dimensions and native channel count. L and LA images must remain grayscale; L cannot gain alpha. RGBA images accept colour/alpha edits. Channel promotion, resizing, adding/removing textures, changing day/night bindings and editing RES layout vectors are not implemented. Supplied PNG profiles/EXIF are not carried into native pixels. MIF UID, skin/creator footer data, image ids, layout/state vectors and original companion bytes remain intact. Those are container/binding data, not disposable PNG metadata. Full-export binary metadata and companions are read-only during custom builds; an unchanged full export rebuilds byte-for-byte identically.
+
+Outputs use the usual `mif/<relative folder>/<source stem>/` identity, and companions are copied into the same result folder. The generated filename carries `_custom` or `_optimised`; deployment under the system's required original `images.mif` name is separate from Dorothy's file processing. Runtime skin rendering has not been tested on hardware.
 
 ## RSDB radio-station logo databases
 
@@ -174,8 +200,8 @@ Removing colour profiles/gamma does **not** convert pixel values to sRGB or appl
 Option `4` handles each format according to how it stores its pixels:
 
 - **KZB:** extracts embedded PNG/JPEG to temporary files inside `output/`, runs sample-preserving image tools and inserts cleaned candidates. Image metadata is stripped; PNG samples, colour layout, palette/alpha and animation data are compared. JPEG metadata is stripped without changing entropy data, with optional lossless entropy optimisation and framing/colour-hint checks. The result is `<stem>_optimised.kzb`.
-- **CANIM:** its textures are raw pixels, not PNGs. Dorothy tries several zlib strategies and retains the smallest stream, including the original as a candidate. The entire decoded file — pixels and animation commands — must remain byte-identical. No external optimiser is needed. The result is `<stem>_optimised.canim`; the original stream is retained when nothing gets smaller.
-- **BOOT:** recompresses each native image zlib stream, retaining the original when smaller. Native pixels, image dimensions, animation commands and padding remain unchanged; RGB conversion is not part of optimisation. No external optimiser is needed. The result is `<stem>_optimised.boot`.
+- **CANIM:** its textures are raw pixels, not PNGs. Dorothy tries several zlib strategies plus optional Zopfli and retains the smallest stream, including the original as a candidate. The entire decoded file — pixels and animation commands — must remain byte-identical. No external optimiser is needed. The result is `<stem>_optimised.canim`; the original stream is retained when nothing gets smaller.
+- **BOOT:** recompresses each native image zlib stream with zlib and optional Zopfli, retaining the original when smaller. Native pixels, image dimensions, animation commands and padding remain unchanged; RGB conversion is not part of optimisation. No external optimiser is needed. The result is `<stem>_optimised.boot`.
 - **Atlas:** its supported layout stores uncompressed pixels and has no compatible compression flag. Dorothy exports and optimises PNG assets in `exported/`, writes a byte-identical validated `<stem>_optimised.atlas` and matching JSON, and clearly reports **zero container bytes saved**. PNG savings are shown separately. Replacing raw pixels with PNG/zlib bytes would corrupt this atlas format and is not attempted.
 
 Outputs are under `output/optimised/<source identity>/`. PNG processing always has a built-in lossless fallback. JPEG entropy optimisation needs an external executable. Extra tools are the families used by [ImageOptim](https://github.com/ImageOptim/ImageOptim):
@@ -190,6 +216,42 @@ The repository on GitHub contains macOS/Xcode source; Dorothy downloads the publ
 Use `python3 dorothy.py --offline` (also works with `--task`) to prevent downloads. Linux does not download macOS executables: built-in PNG compression works directly, and optional external tools can be installed with the platform package manager. No executables are bundled with Dorothy.
 
 Example macOS installation: `brew install oxipng jpeg-turbo`. Add the JPEG package's `bin/` directory to `PATH` when keg-only. Debian/Ubuntu alternatives include `optipng` and `libjpeg-turbo-progs`.
+
+## Zopfli compression (v0.7.0)
+
+For optimisation (4) and custom builds (5), Dorothy automatically prepares [py-zopfli](https://github.com/fonttools/py-zopfli) when the selected format uses it. It first reuses a library already available in the running Python environment, then checks its private cache. If neither exists, it downloads a ready-built **Zopfli 0.4.3 wheel** directly from PyPI, verifies its **pinned SHA-256**, safely unpacks it and checks a zlib roundtrip before enabling it. No `pip`, compiler, administrator privileges, package-manager commands, `.pth` processing or installation/build hooks are used. The running process loads the private package; global Python, site-packages and shell configuration remain unchanged. Inspection and extraction never install or activate cached Zopfli.
+
+`--offline` prevents **both ImageOptim and Zopfli downloads**. It still uses an installed library or a valid cached package. With an empty, corrupt or incompatible cache, Dorothy reports the reason and uses the original zlib strategies. Online download/checksum/ABI failures also fall back to zlib; no unverified backend is enabled. `DOROTHY_ZOPFLI=0` skips Zopfli activation and downloading entirely.
+
+Automatic wheels support standard-GIL **CPython 3.10+** on macOS Intel/Apple Silicon, Windows x86/x64/ARM64, and Linux glibc x86-64 (2.17+) / ARM64 (2.24+). Unsupported interpreters/ABIs/platforms, including PyPy, free-threaded Python and musl Linux, do not trigger source builds; an already installed working library remains usable, otherwise zlib is retained. Platform selection is tested with fixtures; native automatic installation was verified on macOS Intel.
+
+Cache bases are `~/Library/Caches/Dorothy` on macOS, `$XDG_CACHE_HOME/Dorothy` (default `~/.cache/Dorothy`) on Linux and `%LOCALAPPDATA%/Dorothy/Cache` on Windows. `DOROTHY_TOOLS_CACHE` overrides the base, as for ImageOptim. The version/ABI/platform-specific `zopfli-0.4.3-cp310-abi3-<wheel platform>/` directory contains the pinned wheel, unpacked package/licences and provenance. Cached code is checked against the pinned archive before import; unexpected/modified files are rejected. No bytecode files are written into the cached package. Incomplete/corrupt caches are reported without overwriting them; remove the indicated cache directory and retry online if needed. Nothing is installed into `input/`, `output/` or `custom/` by default.
+
+Manual installation via `python3 -m pip install -r requirements.txt` remains an optional alternative for managed/offline environments; it is not needed for normal CLI use. Options 4 and 5 display backend/download status. The standalone benchmark tool can use either an installed library or the verified cache; run a supported Dorothy optimisation once online to populate it.
+
+The shared compressor tries the original stream, the previous level-9 zlib strategies, and Zopfli. It keeps only strictly smaller candidates and verifies **exact decompressed bytes, zlib end-of-stream and absence of trailing data**. An invalid compressor result fails the task rather than being packed. Zopfli uses 15 iterations below 1 MiB and 5 iterations otherwise, with block splitting enabled (maximum 15 blocks). This is substantially slower than zlib: large images/animations/databases can take minutes or longer. Use `DOROTHY_ZOPFLI=0 python3 dorothy.py` for the previous fast compression mode.
+
+- **MIF:** compress each original L/LA/RGBA native buffer; preserve UID, aliases, layout vectors and companion files, recalculating lengths/offsets.
+- **BOOT:** compress native packed pixels plus any supported decoded zero padding; retain commands, dimensions, channel layout and trailers.
+- **CANIM:** compress the entire native animation buffer; optimisation preserves every decoded byte, including commands and image declarations.
+- **PNG in KZB and RSDB, exported atlas PNGs, and supplied custom PNGs:** recompress the existing filtered IDAT bytes with Zopfli. Existing checks preserve samples, palette, transparency and animation data; required metadata stripping still applies. No lossy transparent-pixel cleanup, palette conversion, quantisation or PNG filter changes are introduced by this backend.
+- **Custom builds:** changed MIF/BOOT buffers and rebuilt CANIM streams also use the shared compressor. Unchanged native replacements retain exact original streams. PNG custom replacements use the normal metadata removal and lossless optimisation path.
+- **JPEG, raw atlas containers and language ZIPs:** Zopfli does not change their native representation. JPEG retains the existing lossless tools; atlas savings are reported separately for exported PNGs; language archives have no texture optimisation.
+
+Extraction is unchanged and never invokes Zopfli. Exported PNG size savings are not a prediction of raw MIF/CANIM/BOOT container savings: PNG has its own row filters and colour representation. Format validators, exact native buffer comparisons and existing SQLite logical-data checks remain in force; these checks do not replace testing on the target hardware.
+
+Reproduce the isolated compression comparison (no external image optimisers in either run):
+
+```sh
+python3 tools/benchmark_compression.py --input-root /path/to/kanzi_tests \
+  --output /path/to/new-benchmark-folder \
+  mif/MHIG_EU_SK_K1552/skin0/Images/0303070205/images.mif \
+  boot/MST2_EU_VW_ZR_P0480T/startup_15.boot
+```
+
+The output must be a new directory outside the input root. Both built outputs and an incremental `report.json` record original/output sizes, SHA-256, elapsed seconds, backend versions and source/companion immutability. For large RSDB files, `--rsdb-logo-limit 128` limits recompression to blob hashes from the first 128 nonempty logo rows; matching duplicates are treated consistently. Both complete SQLite copies still undergo schema/logical-data/integrity validation. The report identifies selected row ids and separate totals for unique sampled logo payloads; a sampled database result must not be presented as a full-database compression ratio. Raw atlas files remain identical; compare the separate exported PNG totals. The baseline uses the previous compression strategies, with Zopfli disabled; timings include identical workflow validation. Vehicle binaries are not distributed with Dorothy.
+
+Measured results for the supplied representative files, including the RSDB sampling scope and timing cost, are in [the v0.7.0 compression report](docs/benchmarks/zopfli-v0.7.0.md).
 
 ## Percentage results and terminal colours
 
@@ -215,7 +277,7 @@ archives/Dorothy_Archive_2026-11-20_12-34-56.zip
 
 Dorothy first writes a temporary ZIP with ZIP64 support, closes and flushes it, then reads every archived member to verify its CRC, length and SHA-256 against the bytes read from the source. It checks that the session file inventory has not changed before publishing the completed archive. Only then does cleanup begin.
 
-Cleanup removes only the exact files already backed up, rechecking their identity/content before deletion. Folder templates and empty `.gitkeep` placeholders are retained; `input/kzb/`, `input/canim/`, `input/boot/`, `input/atlas_json/`, `input/lang_data/`, `input/rsdb/`, `output/` and `custom/` remain ready for use. Existing archives are never overwritten: if the same timestamp already exists, retry in the next second. Symbolic links and special files are rejected rather than followed.
+Cleanup removes only the exact files already backed up, rechecking their identity/content before deletion. Folder templates and empty `.gitkeep` placeholders are retained; `input/kzb/`, `input/canim/`, `input/boot/`, `input/atlas_json/`, `input/lang_data/`, `input/rsdb/`, `input/mif/`, `output/` and `custom/` remain ready for use. Existing archives are never overwritten: if the same timestamp already exists, retry in the next second. Symbolic links and special files are rejected rather than followed.
 
 If writing or verification fails, no source files are removed. If cleanup fails or is interrupted after publishing, the verified archive is retained and its path is reported; already removed files can be recovered from it, and remaining/new files are not forcibly deleted. This is not a multi-folder atomic transaction. Do not edit the session in another process while archiving. The program never recursively deletes an unverified directory tree.
 
@@ -234,6 +296,7 @@ Option `1` is read-only and dispatches by file format:
 - **KZB:** observed MIB2/VC header profiles, recursive directory lengths, object counts, payload boundaries, metadata spans and final file size; PNG CRC/zlib/scanline checks, JPEG marker framing, font table bounds and ZIP/XLSX directory recognition. Empty resources are warnings.
 - **CANIM:** zlib checksum/end/length, ANIM1 header, command-block bounds, declarations, supported bpp, unique IDs, contiguous non-overlapping image ranges and declared pixel-buffer length. Opcode `0x15` is retained; its complete rendering semantics are not assumed.
 - **BOOT:** SCRT version/variant, command alignment, draw-image references, MIFA length, ordered image offsets, dimensions, per-image zlib checksums/end/decoded sizes and supported zero padding. Image buffers may contain either `width*height*2` packed-pixel bytes or those same bytes followed by exactly `width*height` zero bytes (observed in `startup_15.boot`). The latter is not interpreted as RGB; non-zero or differently sized tails are rejected. The manifest reports `decoded_bytes` for native pixels, `stored_decoded_bytes` for the whole inflated image buffer and `decoded_padding_bytes` for its zero tail. The tail is retained during custom builds and optimisation. Unknown opcodes and missing END are reported as warnings, preserving observed originals.
+- **MIF:** ESOMIF native streams, footer ids/offsets and UID; Skr0/SkrX typed resource vectors and same-folder text mapping relationships. Layout vector semantics are preserved rather than emulated.
 - **RSDB:** full SQLite integrity/foreign-key checks, expected logo schema, bounded PNG/JPEG BLOB validation and explicit unsupported/encrypted-header handling.
 - **Language ZIP:** ZIP member CRC-32, bounded decompression, safe member paths, UTF-8 string tables, byte offsets and optional flag-table sizes; preserve the firmware MD5 marker.
 - **Atlas/JSON:** TC/BIN headers, UID sets, dimensions, integer UV rectangles, buffer bounds, safe output names and the MAXRECT trailer signature. Metadata is checked even though it is not a separate batch job.
@@ -248,7 +311,7 @@ Copy downloads into `input/kzb/` yourself; the pull action never changes `input/
 
 ## Languages and program information
 
-English is the initial language. Labels, menus, prompts and messages are in `config/lang/en.json`. Copy it to e.g. `pl.json`, translate values and `language_name`, retaining keys and placeholders. Select it with `L`. Missing keys fall back to English; invalid translations are reported. Existing translations should update their menu arrays and result placeholders for v0.6.0 (including the `{boot}` input counter, BOOT notices, optimiser download messages and the `{lang_data}` / `{rsdb}` counters; displayed type counters no longer include `{json}`).
+English is the initial language. Labels, menus, prompts and messages are in `config/lang/en.json`. Copy it to e.g. `pl.json`, translate values and `language_name`, retaining keys and placeholders. Select it with `L`. Missing keys fall back to English; invalid translations are reported. Existing translations should update their menu arrays and result placeholders for v0.7.0 (including the Zopfli status messages, the `{boot}` input counter, BOOT notices, optimiser download messages and the `{lang_data}` / `{rsdb}` / `{mif}` counters; displayed type counters no longer include `{json}`).
 
 `config/about.json` defines author, version, repository and coffee URL; `config/banner.txt` holds the ASCII art. Low-level diagnostics from parsers, Python, SSH or external tools may remain in English. Both `C` and explicit `Q` show the BuyCoffee URL.
 
@@ -261,7 +324,15 @@ python3 dorothy.py --root /path/to/workspace --task 5
 python3 -m unittest discover -s tests -v
 ```
 
-Single-task mode returns non-zero on an empty batch, unsupported/failed input or interruption. A custom workspace needs the same `config/` structure. Tests run offline with downloads mocked; menu exit checks use the translated `bye` label instead of a hardcoded English phrase. Tests generate their own redistributable fixtures for mixed-format batches, colour promotion, offsets, JSON pairing, readonly inputs, output collisions, optimisation, menus, version and exit behaviour. No vehicle binaries are included in the repository. CI uses `actions/checkout@v6` and `actions/setup-python@v6` (Node 24) with Ubuntu and `macos-15-intel`, testing Python 3.10/3.13 independently (`fail-fast: false`). The pinned Intel label avoids the reported ARM64 runner queue; this matrix does not cover ARM64. GitHub capacity/internal-server errors occur before tests and cannot be fixed by Python changes; rerun affected jobs after the service recovers. Optional real-file codec checks can be enabled with `DOROTHY_BOOT_CORPUS=/path/to/boot/samples`; these binaries are not bundled.
+Single-task mode returns non-zero on an empty batch, unsupported/failed input or interruption. A custom workspace needs the same `config/` structure. Tests run offline with downloads mocked; CI runs the suite first without optional Zopfli, then installs requirements.txt and repeats with it enabled; menu exit checks use the translated `bye` label instead of a hardcoded English phrase. Tests generate their own redistributable fixtures for mixed-format batches, colour promotion, offsets, JSON pairing, readonly inputs, output collisions, optimisation, menus, version and exit behaviour. No vehicle binaries are included in the repository. CI uses `actions/checkout@v6` and `actions/setup-python@v6` (Node 24) with Ubuntu and `macos-15-intel`, testing Python 3.10/3.13 independently (`fail-fast: false`). The pinned Intel label avoids the reported ARM64 runner queue; this matrix does not cover ARM64. GitHub capacity/internal-server errors occur before tests and cannot be fixed by Python changes; rerun affected jobs after the service recovers. Optional real-file codec checks can be enabled with `DOROTHY_BOOT_CORPUS=/path/to/boot/samples`; these binaries are not bundled.
+
+## v0.7.0 changes
+
+- MHIG ESOMIF skins with Skr0/SkrX RES and mapping.txt companions in options 1–5, input counters and archive cleanup.
+- MIF exports use mapped subdirectories directly under `images/`, without per-image-id folders; shared-image aliases remain in the manifest and conflicting paths are rejected.
+- Optional pinned Zopfli backend shared by MIF, BOOT, CANIM and PNG compression in KZB/RSDB/atlas exports and custom builds, with exact zlib roundtrip validation and original-stream fallback.
+- Automatic checksum-pinned private Zopfli wheel installation without pip; verified offline cache reuse, existing-library detection, explicit fast mode and zlib fallback.
+- CLI backend status, reproducible compression benchmark tool and CI coverage both without and with Zopfli.
 
 ## v0.6.0 changes
 
@@ -326,16 +397,16 @@ Author: mrfix. Unofficial project, not affiliated with Volkswagen Group or Right
 - [SQLite integrity checks](https://www.sqlite.org/pragma.html#pragma_integrity_check), [backup API](https://www.sqlite.org/backup.html), [VACUUM](https://www.sqlite.org/lang_vacuum.html), [read-only/immutable URI options](https://www.sqlite.org/uri.html)
 - [OpenSSH SCP](https://man.openbsd.org/scp)
 - [MIB2 Toolbox CANIM format reference](https://github.com/jilleb/mib2-toolbox/tree/master/Tools)
+- [MIB1 Toolbox MIF format reference](https://github.com/jilleb/mib1-toolbox/tree/master/Tools)
 - [MST2 Toolbox and mib2image BOOT colour-format reference](https://github.com/olli991/mib-std2-pq-zr-toolbox/tree/master/tools)
 - [ASCII art tool](https://patorjk.com/software/taag/)
 
-Dorothy imports only Python's standard library. Optional third-party executables keep their own licences and are not redistributed. Local inputs, modifications, outputs and settings are excluded from Git.
+Dorothy's core uses Python's standard library. Optional py-zopfli / Google Zopfli uses Apache-2.0; its verified wheel/licences are downloaded into the private cache when needed. Manual installation with requirements.txt remains optional. Optional third-party executables keep their own licences and are not redistributed. Local inputs, modifications, outputs and settings are excluded from Git.
 
 ## Remaining work & TODOs
 
 - Configure `https://dorothy.mib-helper.com` redirection to this repository.
 - `.mcf` VW/Seat/Skoda MHI2 assets support
-- `.mif` VW/Seat/Skoda MHIG assets support
 - `.cff` navigation assets support
 - `.mxf` MapConfig support
 - CarPlay icon support

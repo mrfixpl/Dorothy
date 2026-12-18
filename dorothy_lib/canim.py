@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Experimental standalone ANIM1/CANIM inspection, PNG extraction and rebuilding.
-Python 3.10+, standard library only. Does not implement the animation VM.
+Python 3.10+; optional Zopfli for stronger lossless compression. Does not implement the animation VM.
 """
+from .compression import compress_zlib
+
 import argparse
 import hashlib
 import json
@@ -240,11 +242,7 @@ def rebuild(original, replacements, pixel_format='auto'):
     require(rebuilt_raw[24:24+info['command_bytes']]==expected_commands, 'Animation program changed unexpectedly')
     if rebuilt_raw==raw:
         return original, changes
-    result = zlib.compress(rebuilt_raw,9)
-    for strategy in (zlib.Z_DEFAULT_STRATEGY,zlib.Z_FILTERED,zlib.Z_RLE,zlib.Z_HUFFMAN_ONLY):
-        encoder=zlib.compressobj(9,zlib.DEFLATED,zlib.MAX_WBITS,8,strategy)
-        candidate=encoder.compress(rebuilt_raw)+encoder.flush()
-        if len(candidate)<len(result):result=candidate
+    result = compress_zlib(rebuilt_raw)
     verified, decoded_raw = inspect(result)
     require(decoded_raw==rebuilt_raw, 'Recompression verification failed')
     return result, changes

@@ -1,4 +1,6 @@
 """Image integrity, sample-preserving optimisation and image-metadata cleanup."""
+from .compression import compress_zlib
+
 import hashlib
 import math
 import os
@@ -324,6 +326,10 @@ def optimise(data, kind, work, tools):
     if before != after or (kind=='jpeg' and jpeg_colour_hint(candidate)!=colour_hint):
         # Colour-layout/palette/alpha/animation or pixel changes are not allowed.
         return data
+    if kind=='png':
+        # External tools may choose new row filters: try the shared compressor
+        # on those filtered bytes as well, retaining its verified original.
+        candidate=compact_png(candidate)
     return candidate
 
 
@@ -343,11 +349,7 @@ def compact_png(data):
     raw = stream.decompress(bytes(packed), MAX_DECODED+1)
     if len(raw)>MAX_DECODED or not stream.eof:
         return data
-    best = bytes(packed)
-    for strategy in (zlib.Z_DEFAULT_STRATEGY, zlib.Z_FILTERED, zlib.Z_RLE):
-        encoder = zlib.compressobj(9,zlib.DEFLATED,zlib.MAX_WBITS,8,strategy)
-        candidate = encoder.compress(raw)+encoder.flush()
-        if len(candidate)<len(best): best=candidate
+    best = compress_zlib(raw,bytes(packed),strategies=(zlib.Z_DEFAULT_STRATEGY,zlib.Z_FILTERED,zlib.Z_RLE))
     body = b'IDAT'+best
     replacement = struct.pack('>I',len(best))+body+struct.pack('>I',zlib.crc32(body))
     blocks = [PNG]; inserted=False

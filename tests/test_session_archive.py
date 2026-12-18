@@ -171,7 +171,7 @@ class ArchiveTests(unittest.TestCase):
         answers=iter(['A','','Q']);lines=[]
         self.assertEqual(App(self.root,auto_tools=False,ask=lambda _:next(answers),tell=lines.append).run(),0)
         self.assertTrue(any('Verified archive:' in line for line in lines))
-        self.assertIn('0 input files found (excluding JSON companion metadata).',lines)
+        self.assertIn('0 input files found (excluding companion metadata).',lines)
         self.assertTrue(any('KZB: 0 | CANIM: 0' in line for line in lines))
         self.assertEqual(len(list((self.root/'archives').glob('*.zip'))),1)
 
@@ -219,7 +219,7 @@ class PresentationTests(unittest.TestCase):
             for name in ('one.KZB','two.canim','three.atlas','three.JSON','other.bin'):(source/name).touch()
             lines=[];app=App(root,auto_tools=False,tell=lines.append,color=True);app.show()
             plain=[ANSI.sub('',line) for line in lines]
-            self.assertIn('KZB: 1 | CANIM: 1 | BOOT: 0 | ATLAS: 1 | Other: 1 | LANG ZIP: 0 | RSDB: 0',plain)
+            self.assertIn('KZB: 1 | CANIM: 1 | BOOT: 0 | ATLAS: 1 | Other: 1 | LANG ZIP: 0 | RSDB: 0 | MIF: 0',plain)
             self.assertTrue(any('\x1b[36m1\x1b[0m' in line for line in lines))
             self.assertFalse(app.batch('1'))
             self.assertTrue(any('\x1b[31mFAILED:' in line for line in lines))

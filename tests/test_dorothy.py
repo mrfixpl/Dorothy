@@ -123,7 +123,7 @@ class ToolboxTests(unittest.TestCase):
         self.assertEqual(count, 1)
         records, *_ = validate(result.read_bytes())
         record = records[0]
-        self.assertEqual(result.read_bytes()[record['offset']+4:record['offset']+4+record['size']], replacement)
+        self.assertEqual(png_signature(result.read_bytes()[record['offset']+4:record['offset']+4+record['size']],metadata=False), png_signature(replacement,metadata=False))
         self.assertEqual(rebuild(self.original, {})[0], self.original)
         self.assert_input_unchanged()
 

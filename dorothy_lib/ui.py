@@ -1,5 +1,6 @@
 """Terminal menu; translatable labels live in config/lang/*.json."""
 import argparse
+import os
 import json
 from pathlib import Path
 import subprocess
@@ -105,7 +106,7 @@ class App:
         self.say('about_version','info',version='v'+info['version'].lstrip('v'))
         self.tell(self.t('description'))
         self.tell('')
-        self.say('file_count',count=sum(p.suffix.lower()!='.json' for p in self.workspace.files()))
+        self.say('file_count',count=self.workspace.input_file_count())
         self.say('input_types',**self.workspace.counts())
         self.say('input_jobs',count=len(self.workspace.scan()))
         self.tell('')
@@ -128,6 +129,14 @@ class App:
         if self.auto_tools and any(p.suffix.lower() in tool_formats and
                                    (p.suffix.lower() not in EXTENSIONS or has_sqlite_header(p)) for p in paths):
             self.prepare_optimizers()
+        zopfli_formats={'.kzb','.mif','.canim','.boot','.atlas',*EXTENSIONS} if action=='4' else {'.kzb','.mif','.canim','.boot'} if action=='5' else set()
+        needs_zopfli=any(p.suffix.lower() in zopfli_formats and (p.suffix.lower() not in EXTENSIONS or has_sqlite_header(p)) for p in paths)
+        if needs_zopfli:
+            self.prepare_zopfli()
+            from .compression import zopfli_enabled
+            self.say('zopfli_ready' if zopfli_enabled() else 'zopfli_disabled' if os.environ.get('DOROTHY_ZOPFLI')=='0' else 'zopfli_missing',
+                     'info' if zopfli_enabled() else 'warning')
+            self.tell('')
         succeeded = failed = 0
         for path in paths:
             display=path.relative_to(self.workspace.input).as_posix()
@@ -162,6 +171,21 @@ class App:
         self.say('completed',ok=succeeded,failed=failed)
         self.tell('')
         return failed == 0
+
+    def prepare_zopfli(self):
+        from .compression import zopfli_available,load_cached_zopfli
+        from .zopfli_setup import install_zopfli
+        if os.environ.get('DOROTHY_ZOPFLI')=='0' or zopfli_available():return
+        try:
+            if load_cached_zopfli():return
+            if not self.auto_tools:return  # --offline: verified cache only
+            self.say('zopfli_downloading','info')
+            path=install_zopfli()
+            if not load_cached_zopfli():raise ValueError('Zopfli cache activation failed')
+            self.say('zopfli_installed','success',path=path)
+        except (OSError,ValueError) as exc:
+            self.say('zopfli_unavailable','warning',reason=str(exc))
+        self.tell('')
 
     def prepare_optimizers(self):
         from .images import optimizer_tools
