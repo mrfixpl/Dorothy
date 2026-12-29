@@ -39,6 +39,59 @@ def inflate(data, expected=None):
     return raw
 
 
+def image_declarations(raw, offset, image_count, command_end, pixel_bytes, budget):
+    """Validate one complete contiguous table, independently of prelude length."""
+    images=[];ids=set();starts=set()
+    require(offset+32*image_count<=command_end,'Truncated image declaration table')
+    for _ in range(image_count):
+        budget[0]-=1
+        if budget[0]<0:raise RuntimeError('CANIM declaration search exceeds inspection limit')
+        opcode,uid,w,h,bpp,start,binding,bind_id=struct.unpack_from('<8I',raw,offset)
+        require(opcode in IMAGE_OPCODES and binding==0xcc,'Unsupported image-declaration layout')
+        require(w>0 and h>0 and bpp in MODES,'Unsupported image dimensions/pixel format')
+        size=w*h*bpp
+        require(start+size<=pixel_bytes,f'Image {uid} outside pixel data')
+        require(uid not in ids,'Duplicate image ID');ids.add(uid)
+        require(start not in starts,'Unsupported image gaps/overlap/alias');starts.add(start)
+        images.append(dict(id=uid,opcode=opcode,opcode_hex=f'0x{opcode:02x}',width=w,height=h,bpp=bpp,mode=MODES[bpp],
+                           declaration_offset=offset,relative_offset=start,offset=command_end+8+start,size=size,
+                           binding_id=bind_id,filename=f'img_{uid}.png'))
+        offset+=32
+    end=0
+    for record in sorted(images,key=lambda r:r['relative_offset']):
+        require(record['relative_offset']==end,'Unsupported image gaps/overlap/alias')
+        end+=record['size']
+    require(end==pixel_bytes,'Unaccounted image bytes')
+    return images
+
+
+def find_image_declarations(raw,command_end,image_count,pixel_bytes):
+    if not image_count:
+        require(pixel_bytes==0,'Unaccounted image bytes')
+        return None,[]
+    latest=command_end-32*image_count
+    require(latest>=24,'Truncated image declaration table')
+    found=None;budget=[2_000_000]
+    # Search only word-aligned commands, never image bytes. Opcode words can
+    # also be ordinary operands: accept only a complete table with unique ids,
+    # valid bindings and exact, nonoverlapping coverage of the native buffer.
+    for opcode in IMAGE_OPCODES:
+        marker=struct.pack('<I',opcode);position=raw.find(marker,24,latest+4)
+        while position!=-1:
+            if position%4==0:
+                values=struct.unpack_from('<8I',raw,position)
+                if values[6]==0xcc and values[2]>0 and values[3]>0 and values[4] in MODES:
+                    try:images=image_declarations(raw,position,image_count,command_end,pixel_bytes,budget)
+                    except ValueError:pass
+                    except RuntimeError as exc:raise ValueError(str(exc)) from exc
+                    else:
+                        require(found is None,'Ambiguous CANIM image-declaration tables')
+                        found=(position,images)
+            position=raw.find(marker,position+4,latest+4)
+    require(found is not None,'Unsupported image-declaration layout: no complete valid table')
+    return found
+
+
 def parse_raw(raw):
     require(len(raw) >= 32 and raw[:8] == MAGIC, 'Invalid ANIM1 header')
     width, height, command_bytes, count_field = struct.unpack_from('<4I', raw, 8)
@@ -48,32 +101,9 @@ def parse_raw(raw):
     require(pixel_base <= len(raw), 'Command block outside file')
     image_count, pixel_bytes = struct.unpack_from('<2I', raw, pixel_base - 8)
     require(pixel_base + pixel_bytes == len(raw), 'Pixel-data length/footer mismatch')
-    images = []
-    offset = 24
-    if image_count and struct.unpack_from('<I', raw, offset)[0] not in IMAGE_OPCODES:
-        # Variant used by the upstream Toolbox for Seat/Porsche; untested here.
-        offset += 120
-    for _ in range(image_count):
-        require(offset + 32 <= pixel_base - 8, 'Truncated image declaration')
-        opcode, uid, w, h, bpp, start, binding, bind_id = struct.unpack_from('<8I', raw, offset)
-        require(opcode in IMAGE_OPCODES and binding == 0xcc, 'Unsupported image-declaration layout')
-        require(w > 0 and h > 0 and bpp in MODES, 'Unsupported image dimensions/pixel format')
-        size = w * h * bpp
-        require(start + size <= pixel_bytes, f'Image {uid} outside pixel data')
-        images.append(dict(id=uid, opcode=opcode, opcode_hex=f'0x{opcode:02x}', width=w, height=h, bpp=bpp, mode=MODES[bpp],
-                           declaration_offset=offset, relative_offset=start,
-                           offset=pixel_base+start, size=size, binding_id=bind_id,
-                           filename=f'img_{uid}.png'))
-        offset += 32
-    require(len({r['id'] for r in images}) == image_count, 'Duplicate image ID')
-    end = 0
-    for record in sorted(images, key=lambda r: r['relative_offset']):
-        # These files use a fully packed buffer. Reject unsupported gaps/aliases
-        # rather than guessing whether unknown bytes have other consumers.
-        require(record['relative_offset'] == end, 'Unsupported image gaps/overlap/alias')
-        end += record['size']
-    require(end == pixel_bytes, 'Unaccounted image bytes')
-    return dict(image_opcodes=sorted({r['opcode_hex'] for r in images}),stage_width=width, stage_height=height, command_bytes=command_bytes,
+    table_offset,images=find_image_declarations(raw,pixel_base-8,image_count,pixel_bytes)
+    return dict(image_declarations_offset=table_offset,image_declarations_prefix_bytes=table_offset-24 if table_offset is not None else None,
+                image_opcodes=sorted({r['opcode_hex'] for r in images}),stage_width=width, stage_height=height, command_bytes=command_bytes,
                 command_count_field=count_field, pixel_base=pixel_base,
                 pixel_bytes=pixel_bytes, image_count=image_count, images=images,
                 commands_sha256=hashlib.sha256(raw[24:24+command_bytes]).hexdigest())

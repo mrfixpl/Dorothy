@@ -1,4 +1,4 @@
-# Dorothy v0.7.0
+# Dorothy v0.7.1
 
 ```text
   _____                  _   _
@@ -176,7 +176,7 @@ Names above are examples; use the exact paths and dimensions from your extractio
 Results go to `output/custom/<source identity>/<stem>_custom.<extension>`. Atlas builds also copy the original mapping to the matching `_custom.json` filename.
 
 - **KZB:** automatically optimises replacement PNG/JPEG payloads with available lossless tools before packing; built-in PNG compression works offline. It replaces existing `Resource Files`, retaining engine hierarchy, object types and metadata. Recalculates file size, payload sizes and offsets. No adding/removing objects or editing engine `.bin` data.
-- **CANIM:** supports the observed `ANIM1` variants, grayscale/RGB/RGBA textures and both image-declaration opcodes `0x11` and `0x15` (Audi TT samples). Colour PNGs may promote grayscale buffers to RGB/RGBA; bpp, subsequent offsets and the pixel-buffer size are recalculated. Dimensions and image counts remain fixed. Existing opcodes, bindings and the rest of the animation program are preserved. It does not emulate masks, rotation or other animation instructions; preserving their rendering purpose is the user's responsibility.
+- **CANIM:** supports the observed `ANIM1` variants, grayscale/RGB/RGBA textures and both image-declaration opcodes `0x11` and `0x15` (Audi TT samples). Colour PNGs may promote grayscale buffers to RGB/RGBA; bpp, subsequent offsets and the pixel-buffer size are recalculated. Dimensions and image counts remain fixed. Image declarations are located by validating a complete word-aligned table, including unique image ids, binding markers, dimensions and exact packed pixel-buffer coverage; no fixed prelude length is assumed. Observed preludes are 0, 104 bytes (SEAT BeatsAudio) and 120 bytes (other SEAT variants). Ambiguous tables, gaps/aliases and invalid declarations are rejected. The manifest records `image_declarations_offset` (absolute decoded-file offset) and `image_declarations_prefix_bytes` (bytes after the 24-byte header). Existing opcodes, bindings and the rest of the animation program are preserved. It does not emulate masks, rotation or other animation instructions; preserving their rendering purpose is the user's responsibility.
 - **BOOT:** supports the observed MST2 `SCRT` version 101/variant 1 with `MIFA` image tables, including `startup_15.boot` buffers with a zero-filled decoded tail. Replace `images/img_XX.png` with same-size opaque RGB PNGs, including colour replacements for grayscale-looking images. The native packed format shares colour information between pixel pairs: importing edited RGB can quantise colours. Unchanged exported RGB preserves the original native bytes exactly. Alternatively, use `raw/img_XX.mib` for exact native replacement; these PNG carriers encode packed channels, not visible grayscale/alpha. A full export may be copied into `custom/`: unchanged alternatives do not override edited images; conflicting edits to both representations are rejected. Header, animation program and padding are preserved; offsets and lengths are recalculated. Binary metadata is not an animation editor, and modified `records/*.bin` are rejected. No adding/removing/resizing images.
 - **Atlas:** patches existing image rectangles, retaining dimensions, channel layout, packing coordinates, gutters and the MAXRECT trailer. LA accepts grayscale+alpha; colour replacements require an RGBA atlas. The format is not silently promoted. Edit individual `images/` files; a modified full `atlas.png` is rejected instead of ignored. Shared/conflicting edits are checked. No repacking or adding/removing images.
 
@@ -325,6 +325,12 @@ python3 -m unittest discover -s tests -v
 ```
 
 Single-task mode returns non-zero on an empty batch, unsupported/failed input or interruption. A custom workspace needs the same `config/` structure. Tests run offline with downloads mocked; CI runs the suite first without optional Zopfli, then installs requirements.txt and repeats with it enabled; menu exit checks use the translated `bye` label instead of a hardcoded English phrase. Tests generate their own redistributable fixtures for mixed-format batches, colour promotion, offsets, JSON pairing, readonly inputs, output collisions, optimisation, menus, version and exit behaviour. No vehicle binaries are included in the repository. CI uses `actions/checkout@v6` and `actions/setup-python@v6` (Node 24) with Ubuntu and `macos-15-intel`, testing Python 3.10/3.13 independently (`fail-fast: false`). The pinned Intel label avoids the reported ARM64 runner queue; this matrix does not cover ARM64. GitHub capacity/internal-server errors occur before tests and cannot be fixed by Python changes; rerun affected jobs after the service recovers. Optional real-file codec checks can be enabled with `DOROTHY_BOOT_CORPUS=/path/to/boot/samples`; these binaries are not bundled.
+
+## v0.7.1 changes
+
+- CANIM image-table discovery supports the 104-byte SEAT BeatsAudio prelude as well as previous layouts; extraction, no-op/custom rebuild and lossless optimisation preserve the surrounding animation program.
+- Replace the fixed prelude assumption with validated, unambiguous declaration-table discovery; retain checks for ids, bindings, bounds and exact pixel-buffer coverage.
+- Regression checks cover variable preludes, false opcode matches, malformed/ambiguous tables and RGB-to-RGBA custom builds. All 113 provided CANIM files parse and rebuild without edits byte-for-byte identically.
 
 ## v0.7.0 changes
 
